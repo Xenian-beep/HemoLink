@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers.dart';
 import '../../widgets/group_chip.dart';
 import '../assistant/assistant_screen.dart';
+import '../blood_banks/register_blood_bank_screen.dart';
 import '../donors/donor_registry_screen.dart';
 import '../hospitals/hospital_list_screen.dart';
 import '../payment/support_screen.dart';
@@ -193,6 +194,14 @@ class _ProfileTab extends ConsumerWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(
               builder: (_) => const HospitalListScreen())),
+        ),
+        ListTile(
+          leading: const Icon(Icons.add_business_outlined),
+          title: const Text('Register blood bank'),
+          subtitle: const Text('For authorized blood bank staff'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => const RegisterBloodBankScreen())),
         ),
         ListTile(
           leading: const Icon(Icons.assignment_ind),

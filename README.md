@@ -18,21 +18,57 @@ In an emergency, families call donors and blood banks one by one. It is hard to 
 
 Availability is entered by bank staff. There is no live hospital inventory sync, so always call to confirm.
 
-## Roadmap
-**Current status:** project renamed and structure added. HemoLink features are not built yet.
+## Roadmap and progress
+**Overall: 15% of HemoLink's planned work.** The percentage uses the weights below, which are the team's own estimate. Features inherited from the base project are not counted as HemoLink work.
 
-**30% milestone (proposed)**
-- [ ] Base app runs on the Firebase Emulator and existing flows are checked
-- [ ] `bloodBanks` data structure and security rules, with tests
-- [ ] Bank registration saves as pending
-- [ ] Admin approves or rejects; only approved banks are public
+| Phase | Weight | Done |
+|---|---|---|
+| 1. Setup and audit | 15% | 15% |
+| 2. Blood bank data and security | 10% | 0% |
+| 3. Registration and admin approval | 20% | 0% |
+| 4. Availability and discovery | 20% | 0% |
+| 5. Request tracking and matching | 20% | 0% |
+| 6. Testing, demo and documentation | 15% | 0% |
 
-| Week | Goal |
-|---|---|
-| 1 | Code audit, setup, `bloodBanks` design |
-| 2 | Registration, verification, availability updates, location discovery |
-| 3 | Closed status and history, banks beside donor matches |
-| 4 | Testing, fixes, demo data, documentation |
+### Phase 1: Setup and audit (week 1)
+- [x] Rename the base project to HemoLink (3%)
+- [x] Connect Firebase, build the APK, sign in with a test phone number (4%)
+- [x] Publish the repository (1%)
+- [x] Add placeholder model, service and screens (2%)
+- [x] Audit existing flows (5%)
+  - [x] Registration and profile
+  - [x] Create a blood request and respond as a second user
+  - [x] Donor matching and push notification
+  - [x] Hospital directory in the app (call and map)
+  - [x] Website and admin panel (one small issue to fix later)
+
+### Phase 2: Blood bank data and security (week 1)
+- [ ] `bloodBanks` fields: name, phone, address, district, location, owner, status, availability, updatedAt (3%)
+- [ ] Security rules: new banks start as pending, only admins change status, only the owner updates availability, public reads approved banks only (5%)
+- [ ] Rules tests for each of those cases (2%)
+
+### Phase 3: Registration and admin approval (week 2)
+- [ ] Registration form with validation, saved as pending (8%)
+- [ ] Link the screen into app navigation (2%)
+- [ ] Admin panel: list pending banks, approve or reject (10%)
+
+### Phase 4: Availability and discovery (week 2)
+- [ ] Bank staff update availability per blood group (7%)
+- [ ] Approved bank list, sorted by distance, with district filter (8%)
+- [ ] Details screen with last-updated time and direct call (5%)
+
+### Phase 5: Request tracking and matching (week 3)
+- [ ] Add `closed` status with a required reason; decide how it differs from the existing `cancelled` (7%)
+- [ ] Record status history and show it on the tracking screen (8%)
+- [ ] Show nearby verified banks beside donor matches, including when no donor is found (5%)
+
+### Phase 6: Testing, demo and documentation (week 4)
+- [ ] Widget tests for new screens and security rules tests passing in CI (6%)
+- [ ] End-to-end test of the full request workflow (4%)
+- [ ] Bug fixes, demo data and final documentation (5%)
+
+### Next target: 35%
+Test and deploy Phase 2 (10%) and the registration form with navigation (10%). The code is written; the boxes are ticked once it passes.
 
 **Future work:** donor trust levels, donation reminders, Bangla interface, live inventory sync.
 
@@ -53,17 +89,10 @@ website/      public site and admin panel (bank approval goes in website/admin/)
 tests/        Firestore security rules tests
 firestore.rules
 ```
-The new files are placeholders: they are not yet connected to the app's navigation.
+Blood bank registration is connected to the Profile tab. The other new screens are still placeholders.
 
 ## Getting started
 See [SETUP.md](SETUP.md).
 
-## Team CodePulse
-| Member | ID | Role |
-|---|---|---|
-| Khandker Subah Noor Raisa | 011213134 | Project lead, documentation |
-| MD Habib | 0112310531 | Backend, Cloud Functions |
-| Rebeka Rafiq Shorna | 0112330763 | Flutter UI: blood banks |
-| Sameya Islam Labonno | 011221478 | Flutter UI: requests |
-| Kazi Masnun Akhter | 011222033 | QA, test automation |
-| Ahanaf Ali Shuvo | 0112230819 | Admin panel, deployment |
+## Team
+Team CodePulse

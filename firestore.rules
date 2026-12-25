@@ -185,6 +185,48 @@ service cloud.firestore {
       allow write: if isAdmin(); // managed from the admin panel
     }
 
+    // ---- Blood banks: one per account, document ID = owner's uid ----
+    match /bloodBanks/{bankId} {
+      function text(v, max) {
+        return v is string && v.size() > 0 && v.size() <= max;
+      }
+
+      // Only approved banks are public.
+      allow read: if isOwner(bankId) || isAdmin()
+        || resource.data.status == 'approved';
+
+      allow create: if isOwner(bankId)
+        && request.resource.data.keys().hasAll(['ownerId', 'name', 'phone',
+             'address', 'district', 'status', 'availability', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['ownerId', 'name', 'phone',
+             'address', 'district', 'location', 'status', 'availability', 'createdAt'])
+        && request.resource.data.ownerId == request.auth.uid
+        && text(request.resource.data.name, 120)
+        && text(request.resource.data.phone, 20)
+        && text(request.resource.data.address, 200)
+        && text(request.resource.data.district, 60)
+        && (!('location' in request.resource.data)
+             || request.resource.data.location is latlng)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.availability == {}
+        && request.resource.data.createdAt == request.time;
+
+      // Admins decide the status. An approved bank's owner updates availability.
+      allow update: if (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status in ['pending', 'approved', 'rejected'])
+        || (isOwner(bankId)
+          && resource.data.status == 'approved'
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['availability', 'updatedAt'])
+          && request.resource.data.availability is map
+          && request.resource.data.availability.keys()
+               .hasOnly(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'])
+          && request.resource.data.updatedAt == request.time);
+
+      allow delete: if isAdmin();
+    }
+
     // ---- Payments ledger: voluntary platform-fund contributions only ----
     match /payments/{paymentId} {
       allow read: if (isSignedIn() && resource.data.userId == request.auth.uid)
