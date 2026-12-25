@@ -224,7 +224,7 @@ service cloud.firestore {
                .hasOnly(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'])
           && request.resource.data.updatedAt == request.time);
 
-      allow delete: if isAdmin();
+      allow delete: if isOwner(bankId) || isAdmin();
     }
 
     // ---- Payments ledger: voluntary platform-fund contributions only ----

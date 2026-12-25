@@ -69,6 +69,7 @@
           <button role="tab" data-tab="tab-verify" aria-selected="false">Verification queue</button>
           <button role="tab" data-tab="tab-requests" aria-selected="false">Requests</button>
           <button role="tab" data-tab="tab-hospitals" aria-selected="false">Hospitals</button>
+          <button role="tab" data-tab="tab-banks" aria-selected="false">Blood banks</button>
         </div>
 
         <!-- Tab 1: Dashboard -->
@@ -116,6 +117,17 @@
             <table class="db-table">
               <thead><tr><th>Group</th><th>Hospital</th><th>Area</th><th>Requester</th><th>Urgency</th><th>Status</th><th>Posted</th><th>Actions</th></tr></thead>
               <tbody id="req-body"><tr><td colspan="8" class="muted">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Blood bank approval -->
+        <div id="tab-banks" role="tabpanel" class="hidden">
+          <p class="muted">Check each registration before approving. Only approved banks are public.</p>
+          <div class="table-wrap">
+            <table class="db-table">
+              <thead><tr><th>Name</th><th>Phone</th><th>Address</th><th>District</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="bank-body"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
             </table>
           </div>
         </div>

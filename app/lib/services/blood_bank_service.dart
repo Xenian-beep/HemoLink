@@ -17,4 +17,6 @@ class BloodBankService {
 
   Future<void> register(BloodBank bank) =>
       _banks.doc(bank.ownerId).set(bank.toRegistrationMap());
+
+  Future<void> delete(String ownerId) => _banks.doc(ownerId).delete();
 }

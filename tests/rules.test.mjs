@@ -255,6 +255,11 @@ await it("owner can update availability", () =>
 await it("another user cannot update availability", () =>
   assertFails(bank(asOther).update({ availability: { "A+": false }, updatedAt: serverTimestamp() })));
 
+await it("another user cannot delete a bank", () =>
+  assertFails(bank(asOther).delete()));
+await it("owner can delete own registration", () =>
+  assertSucceeds(bank(asOwner).delete()));
+
 await env.cleanup();
 
 console.log(`\n${passed} passed, ${failures.length} failed`);

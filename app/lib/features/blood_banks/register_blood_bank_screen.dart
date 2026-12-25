@@ -72,6 +72,34 @@ class _RegisterBloodBankScreenState
     }
   }
 
+  Future<void> _delete(BloodBank bank) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete registration?'),
+        content: Text('${bank.name} will be removed. To list it again you '
+            'must register and be approved again.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(bloodBankServiceProvider).delete(bank.ownerId);
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Registration deleted.')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not delete: $e')));
+    }
+  }
+
   String? _required(String? v) =>
       (v == null || v.trim().isEmpty) ? 'Required' : null;
 
@@ -101,6 +129,12 @@ class _RegisterBloodBankScreenState
             isThreeLine: true,
           ),
           Chip(label: Text('Status: ${bank.status}')),
+          const SizedBox(height: 24),
+          OutlinedButton.icon(
+            onPressed: () => _delete(bank),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Delete registration'),
+          ),
         ],
       );
 

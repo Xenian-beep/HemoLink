@@ -78,6 +78,8 @@
       '<button class="btn btn-outline btn-sm" disabled>Cancel</button></td></tr>'
     ).join("");
 
+    $("bank-body").innerHTML = '<tr><td colspan="6" class="muted">Demo mode: no blood banks.</td></tr>';
+
     $("hosp-body").innerHTML = DB.FALLBACK_HOSPITALS.map((h) =>
       "<tr><td>" + DB.esc(h.name) + "</td><td>" + DB.esc(h.district) +
       "</td><td>" + DB.esc(h.division) + "</td><td>" + DB.esc(h.type) +
@@ -161,6 +163,7 @@
           loadVerificationQueue();
           loadRequests();
           loadHospitals();
+          loadBloodBanks();
         } else {
           $("denied-phone").textContent = user.phoneNumber || user.uid;
           showScreen("admin-denied");
@@ -172,6 +175,46 @@
         console.warn("Admin check failed:", err);
         $("denied-phone").textContent = (user.phoneNumber || "") + " (rules blocked the admin check)";
         showScreen("admin-denied");
+      });
+  });
+
+  /* ---------- Blood bank approval ---------- */
+  let stopBanks = null;
+
+  function loadBloodBanks() {
+    if (stopBanks) stopBanks();
+    // Live, so a new registration appears without reloading. Pending first.
+    stopBanks = db.collection("bloodBanks").limit(200).onSnapshot((snap) => {
+      const rank = { pending: 0, approved: 1, rejected: 2 };
+      const docs = snap.docs.slice().sort((a, b) => rank[a.data().status] - rank[b.data().status]);
+      const button = (status, label, style) =>
+        '<button class="btn ' + style + ' btn-sm" data-status="' + status + '">' + label + "</button> ";
+      $("bank-body").innerHTML = docs.length === 0
+        ? '<tr><td colspan="6" class="muted">No registrations yet.</td></tr>'
+        : docs.map((d) => {
+            const b = d.data();
+            return '<tr data-id="' + DB.esc(d.id) + '"><td>' + DB.esc(b.name) + "</td><td>" +
+              DB.esc(b.phone) + "</td><td>" + DB.esc(b.address) + "</td><td>" + DB.esc(b.district) +
+              "</td><td>" + DB.esc(b.status) + "</td><td>" +
+              (b.status !== "approved" ? button("approved", "✓ Approve", "btn-teal") : "") +
+              (b.status !== "rejected" ? button("rejected", "Reject", "btn-outline") : "") +
+              "</td></tr>";
+          }).join("");
+    }, (err) => {
+      console.warn(err);
+      $("bank-body").innerHTML = '<tr><td colspan="6" class="muted">Could not load (check rules).</td></tr>';
+    });
+  }
+
+  $("bank-body").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-status]");
+    if (!btn || !DB.isConfigured()) return;
+    const id = btn.closest("tr").dataset.id;
+    btn.disabled = true;
+    db.collection("bloodBanks").doc(id).update({ status: btn.dataset.status })
+      .catch((err) => {
+        btn.disabled = false;
+        say("error", "Update blocked (" + err.code + "). Deploy the latest firestore.rules.");
       });
   });
 

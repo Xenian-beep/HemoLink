@@ -19,13 +19,13 @@ In an emergency, families call donors and blood banks one by one. It is hard to 
 Availability is entered by bank staff. There is no live hospital inventory sync, so always call to confirm.
 
 ## Roadmap and progress
-**Overall: 15% of HemoLink's planned work.** The percentage uses the weights below, which are the team's own estimate. Features inherited from the base project are not counted as HemoLink work.
+**Overall: about 40-45% of HemoLink's planned work.** The percentage uses the weights below, which are the team's own estimate. Features inherited from the base project are not counted as HemoLink work.
 
 | Phase | Weight | Done |
 |---|---|---|
 | 1. Setup and audit | 15% | 15% |
-| 2. Blood bank data and security | 10% | 0% |
-| 3. Registration and admin approval | 20% | 0% |
+| 2. Blood bank data and security | 10% | 10% |
+| 3. Registration and admin approval | 20% | 20% |
 | 4. Availability and discovery | 20% | 0% |
 | 5. Request tracking and matching | 20% | 0% |
 | 6. Testing, demo and documentation | 15% | 0% |
@@ -40,17 +40,18 @@ Availability is entered by bank staff. There is no live hospital inventory sync,
   - [x] Create a blood request and respond as a second user
   - [x] Donor matching and push notification
   - [x] Hospital directory in the app (call and map)
-  - [x] Website and admin panel (one small issue to fix later)
+  - [x] Website and admin panel (Mobile App integration?)
 
 ### Phase 2: Blood bank data and security (week 1)
-- [ ] `bloodBanks` fields: name, phone, address, district, location, owner, status, availability, updatedAt (3%)
-- [ ] Security rules: new banks start as pending, only admins change status, only the owner updates availability, public reads approved banks only (5%)
-- [ ] Rules tests for each of those cases (2%)
+- [x] `bloodBanks` fields: name, phone, address, district, location, owner, status, availability, updatedAt (3%)
+- [x] Security rules: new banks start as pending, only admins change status, only the owner updates availability, public reads approved banks only (5%)
+- [x] Rules tests for each of those cases (2%)
 
 ### Phase 3: Registration and admin approval (week 2)
-- [ ] Registration form with validation, saved as pending (8%)
-- [ ] Link the screen into app navigation (2%)
-- [ ] Admin panel: list pending banks, approve or reject (10%)
+- [x] Registration form with validation, saved as pending (8%)
+- [x] Link the screen into app navigation (2%)
+- [x] Admin panel: list pending banks, approve or reject (10%)
+- [x] Owner can delete their own registration
 
 ### Phase 4: Availability and discovery (week 2)
 - [ ] Bank staff update availability per blood group (7%)
@@ -67,8 +68,8 @@ Availability is entered by bank staff. There is no live hospital inventory sync,
 - [ ] End-to-end test of the full request workflow (4%)
 - [ ] Bug fixes, demo data and final documentation (5%)
 
-### Next target: 35%
-Test and deploy Phase 2 (10%) and the registration form with navigation (10%). The code is written; the boxes are ticked once it passes.
+### Next target: 60%
+Availability updates by bank staff (7%) and the approved bank list with district filter and distance sorting (8%).
 
 **Future work:** donor trust levels, donation reminders, Bangla interface, live inventory sync.
 
@@ -89,7 +90,7 @@ website/      public site and admin panel (bank approval goes in website/admin/)
 tests/        Firestore security rules tests
 firestore.rules
 ```
-Blood bank registration is connected to the Profile tab. The other new screens are still placeholders.
+Blood bank registration is connected to the Profile tab, and approval is in the admin panel. The list, details, availability and tracking screens are still placeholders.
 
 ## Getting started
 See [SETUP.md](SETUP.md).
