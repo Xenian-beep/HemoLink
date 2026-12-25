@@ -1,0 +1,224 @@
+rules_version = '2';
+
+// Security model for HemoLink.
+// Key ideas:
+//  - A user can edit their OWN public profile but NOT sensitive/derived fields
+//    (verifiedBadge, credits) — those are set only by Cloud Functions/admins.
+//  - NID lives in users/{uid}/private and is NEVER client-readable.
+//  - Payments/notifications logs are read-your-own, write server-only.
+//  - Admins are users listed in the admins/{uid} collection (created manually
+//    in the console); they moderate via the web admin panel.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // ---- Admin roster ----
+    // Docs created manually in the Firebase console (or by another admin).
+    match /admins/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if false; // manage from the Firebase console only
+    }
+
+    // ---- Public user profiles ----
+    match /users/{userId} {
+      // Signed-in users can read profiles (needed to show matched donors).
+      // Phone number is revealed in-app only after a donor accepts a request;
+      // enforce that at the app/query level and keep numbers out of list views.
+      allow read: if isSignedIn();
+
+      // `geohash` is derived from `location` by the maintainUserGeohash
+      // function. Clients write the coordinates only — never the hash — so a
+      // tampered client cannot claim to be somewhere it isn't and harvest
+      // alerts (and phone numbers) for an area it is not in.
+      // Owner may create/update their profile, but cannot self-grant trust or credits.
+      allow create: if isOwner(userId)
+        && !request.resource.data.keys().hasAny(['verifiedBadge', 'credits', 'geohash']);
+      // diff() is robust when the doc never had verifiedBadge/credits keys
+      // (fresh registrations) — direct == comparison errors on missing fields.
+      allow update: if (isOwner(userId)
+          && !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['verifiedBadge', 'credits', 'geohash']))
+        // Admins approve/reject verification from the admin panel.
+        || (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['verifiedBadge', 'verificationSubmitted']));
+
+      allow delete: if false; // deletions handled via admin/Cloud Function
+
+      // ---- Private, sensitive data (NID, DOB) ----
+      // Owner may WRITE their NID during registration, but NO client can READ it
+      // (not even the owner) — reads happen only server-side for verification.
+      match /private/{docId} {
+        allow read: if false;
+        allow write: if isOwner(userId);
+      }
+    }
+
+    // ---- Blood requests ----
+    match /requests/{requestId} {
+      // The exact field set both clients write (app BloodRequest.toMap and
+      // website/create.html). Anything else is rejected so a client cannot
+      // invent fields or smuggle in server-managed ones.
+      function requiredRequestFields() {
+        return ['requesterId', 'requesterName', 'bloodGroup', 'hospitalName',
+                'address', 'area', 'patientCondition', 'unitsNeeded',
+                'urgency', 'status', 'createdAt'];
+      }
+      // `location` (a GeoPoint) is client-written but OPTIONAL — a browser that
+      // denies geolocation, or a user who declines it, must still be able to
+      // post a request (it falls back to district matching). Keep it out of the
+      // hasAll() check or every such request is rejected.
+      // `geohash` is derived from `location` server-side, so it is in neither list.
+      function optionalRequestFields() {
+        return ['location'];
+      }
+      function requestFields() {
+        return requiredRequestFields().concat(optionalRequestFields());
+      }
+      // blastCount / lastBlastAt are written ONLY by sendEmergencyBlast, and
+      // matchedCount / alertedCount / matchedAt ONLY by matchDonorsOnRequest,
+      // both via the Admin SDK (which bypasses rules). Listing them here keeps
+      // clients out — a requester must not be able to inflate the number of
+      // donors the system claims to have reached, nor fake how far the alert
+      // travelled, nor claim a miss-call blast that was never paid for.
+      function serverManaged() {
+        return ['blastCount', 'lastBlastAt', 'requesterId', 'createdAt',
+                'matchedCount', 'alertedCount', 'matchedAt', 'geohash',
+                'alertBreakdown', 'matchRadiusKm', 'matchMode',
+                'missCallCount', 'lastMissCallAt', 'lastMissCallPlaced'];
+      }
+      // Server-written keys that may be PRESENT on the doc during a client
+      // update (the client must leave them untouched — enforced by
+      // serverManaged() in the diff check below).
+      function serverWritten() {
+        return ['blastCount', 'lastBlastAt',
+                'matchedCount', 'alertedCount', 'matchedAt', 'geohash',
+                'alertBreakdown', 'matchRadiusKm', 'matchMode',
+                'missCallCount', 'lastMissCallAt', 'lastMissCallPlaced'];
+      }
+      function validStatus(s) {
+        return s in ['open', 'matched', 'fulfilled', 'cancelled'];
+      }
+
+      // Public read so the website's share pages and live board work pre-login.
+      // Requests contain no phone numbers (contact is revealed only after accept).
+      allow read: if true;
+
+      allow create: if isSignedIn()
+        && request.resource.data.requesterId == request.auth.uid
+        && request.resource.data.keys().hasOnly(requestFields())
+        && request.resource.data.keys().hasAll(requiredRequestFields())
+        // A new request always starts open — a client cannot pre-mark it fulfilled.
+        && request.resource.data.status == 'open'
+        && request.resource.data.bloodGroup
+             in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
+        && request.resource.data.urgency in ['normal', 'urgent', 'emergency']
+        && request.resource.data.unitsNeeded is int
+        && request.resource.data.unitsNeeded >= 1
+        && request.resource.data.unitsNeeded <= 10
+        // Size caps: stop a client storing megabytes in a public doc.
+        && request.resource.data.requesterName.size() <= 100
+        && request.resource.data.hospitalName.size() <= 200
+        && request.resource.data.address.size() <= 300
+        && request.resource.data.area.size() <= 100
+        && request.resource.data.patientCondition.size() <= 500;
+
+      // Requester manages their own request but can never touch the blast
+      // counters (doing so would reset the emergency-alert rate limit) nor
+      // reassign ownership. Admins may only moderate status.
+      allow update: if (isSignedIn()
+          && resource.data.requesterId == request.auth.uid
+          && request.resource.data.keys().hasOnly(
+               requestFields().concat(serverWritten()))
+          && !request.resource.data.diff(resource.data).affectedKeys()
+               .hasAny(serverManaged())
+          && validStatus(request.resource.data.status))
+        || (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status'])
+          && validStatus(request.resource.data.status));
+
+      allow delete: if (isSignedIn()
+          && resource.data.requesterId == request.auth.uid)
+        || isAdmin();
+
+      // ---- Donor responses (requester live board) ----
+      // A donor who accepts consents to share their contact WITH THE REQUESTER
+      // — not with every signed-in account. These docs carry donorPhone, so a
+      // blanket isSignedIn() read let anyone with a phone-OTP account harvest
+      // donor phone numbers across every request. Scope it to the two parties.
+      match /responses/{donorId} {
+        allow read: if isOwner(donorId)
+          || isAdmin()
+          || (isSignedIn()
+              && get(/databases/$(database)/documents/requests/$(requestId))
+                   .data.requesterId == request.auth.uid);
+        allow create: if isOwner(donorId)
+          && request.resource.data.donorId == request.auth.uid;
+        allow update: if isOwner(donorId);
+        allow delete: if isOwner(donorId) || isAdmin();
+      }
+    }
+
+    // ---- Public aggregates ----
+    // Counters only, no personal data. Exists so the homepage can show a donor
+    // total without users/{uid} (which holds phone numbers) being world-listable.
+    // Written exclusively by updateDonorStats via the Admin SDK.
+    match /stats/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // ---- Hospital directory (reference data) ----
+    match /hospitals/{hospitalId} {
+      allow read: if true;       // public info, safe to read even pre-login
+      allow write: if isAdmin(); // managed from the admin panel
+    }
+
+    // ---- Payments ledger: voluntary platform-fund contributions only ----
+    match /payments/{paymentId} {
+      allow read: if (isSignedIn() && resource.data.userId == request.auth.uid)
+        || isAdmin();
+      allow write: if false;    // only Cloud Functions after bKash/Nagad verification
+    }
+
+    // ---- Notification / alert audit log (server-only) ----
+    match /notifications/{notifId} {
+      allow read: if (isSignedIn() && resource.data.userId == request.auth.uid)
+        || isAdmin();
+      allow write: if false;
+    }
+
+    // ---- RAG knowledge base (server-only; queried via askAssistant) ----
+    match /kb_chunks/{chunkId} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    // ---- Assistant usage quota (server-only) ----
+    match /assistant_usage/{docId} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    // ---- Paid-channel credentials and feature switches (server-only) ----
+    // config/channels holds SMS / WhatsApp / voice provider keys and config/features
+    // the flags that turn those paid channels on. NO client may read either —
+    // a leaked provider key would let anyone send messages billed to this
+    // project. Cloud Functions use the Admin SDK, which bypasses these rules.
+    match /config/{docId} {
+      allow read: if false;
+      allow write: if false;
+    }
+  }
+}

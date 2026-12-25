@@ -1,0 +1,81 @@
+# ---------------------------------------------------------------
+# Signing secrets — NEVER commit. Losing or leaking the upload key
+# means losing the ability to publish updates to the Play listing.
+# ---------------------------------------------------------------
+**/key.properties
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.pepk
+
+# Apple signing / provisioning
+**/*.mobileprovision
+**/*.cer
+**/*.certSigningRequest
+
+# ---------------------------------------------------------------
+# Service-account keys and environment secrets
+# ---------------------------------------------------------------
+**/serviceAccount*.json
+**/*-firebase-adminsdk-*.json
+.env
+.env.*
+!.env.example
+
+# Cloud Functions secrets for the local emulator (real API keys live here).
+# Deployed functions read the same names from Google Secret Manager instead.
+**/.secret.local
+
+# ---------------------------------------------------------------
+# Dependencies and build output
+# ---------------------------------------------------------------
+node_modules/
+functions/node_modules/
+app/build/
+app/.dart_tool/
+app/.flutter-plugins-dependencies
+build/
+
+# ---------------------------------------------------------------
+# Local tooling / logs / crash dumps
+# ---------------------------------------------------------------
+.firebase/
+firestore-debug.log
+firebase-debug.log
+*-debug.log
+**/hs_err_pid*.log
+**/replay_pid*.log
+app/android/local.properties
+app/.idea/
+.idea/
+.vscode/
+*.iml
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# ---------------------------------------------------------------
+# Firebase client configuration
+# These hold public client identifiers (access control lives in
+# firestore.rules), but they are still kept out of the public repo so the
+# code is not tied to one Firebase project. Templates ship as *.example.
+# ---------------------------------------------------------------
+website/js/firebase-config.js
+app/lib/firebase_options.dart
+app/android/app/google-services.json
+app/ios/Runner/GoogleService-Info.plist
+
+# ---------------------------------------------------------------
+# Local scratch / assistant state
+# ---------------------------------------------------------------
+.claude/
+draft.md
+download.jpg
+download.png
+files/HemoLink-BD-Docs.zip
+files/HemoLink-BD-Docs/
+
+# Temporary and backup projects
+android_backup/
+temp_wrapper/

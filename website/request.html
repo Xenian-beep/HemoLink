@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blood Request — HemoLink</title>
+  <meta name="description" content="A patient needs blood — see the details and help if you can. HemoLink.">
+  <!-- Open Graph static fallback so WhatsApp/Facebook previews look right.
+       (Being a static site we can't inject per-request OG tags server-side;
+       the generic card still carries the brand + call to action.) -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="🩸 Someone needs blood — can you help?">
+  <meta property="og:description" content="A patient in Bangladesh urgently needs a blood donor. Open to see the blood group, hospital and how to respond. HemoLink.">
+  <meta property="og:image" content="assets/hemolink-logo.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="assets/hemolink-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-root="" data-page="requests">
+
+  <div id="site-banner"></div>
+  <header id="site-header"></header>
+
+  <main class="section">
+    <div class="container">
+
+      <!-- Loading -->
+      <div id="state-loading" class="share-card">
+        <div class="skeleton" style="min-height:280px"></div>
+      </div>
+
+      <!-- Not found / error -->
+      <div id="state-missing" class="empty-state hidden">
+        <div class="big">🔍</div>
+        <h1 style="font-size:1.4rem">Request not found</h1>
+        <p>This request may have been removed, or the link is incomplete.</p>
+        <a class="btn btn-primary" href="requests.html">See open requests</a>
+      </div>
+
+      <!-- The shareable card -->
+      <div id="state-card" class="hidden">
+        <div class="card share-card">
+          <div class="share-head">
+            <span id="rc-chip"><!-- group chip --></span>
+            <div>
+              <h1 style="font-size:1.35rem;margin-bottom:4px" id="rc-title">Blood needed</h1>
+              <div id="rc-badges" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+            </div>
+          </div>
+
+          <div id="rc-closed-note" class="alert alert-ok hidden" role="status">
+            ✓ This request has been fulfilled. Thank you to everyone who responded!
+          </div>
+          <div id="rc-cancelled-note" class="alert alert-info hidden" role="status">
+            This request was cancelled by the requester and no longer needs donors.
+          </div>
+
+          <div class="share-rows">
+            <div class="share-row"><span class="k">Hospital</span><span class="v" id="rc-hospital">—</span></div>
+            <div class="share-row"><span class="k">Address</span><span class="v" id="rc-address">—</span></div>
+            <div class="share-row"><span class="k">Area</span><span class="v" id="rc-area">—</span></div>
+            <div class="share-row"><span class="k">Units needed</span><span class="v" id="rc-units">—</span></div>
+            <div class="share-row"><span class="k">Patient condition</span><span class="v" id="rc-condition">—</span></div>
+            <div class="share-row"><span class="k">Requested by</span><span class="v" id="rc-requester">—</span></div>
+            <div class="share-row"><span class="k">Posted</span><span class="v" id="rc-time">—</span></div>
+          </div>
+
+          <hr style="border:none;border-top:1px solid var(--db-line);margin:20px 0">
+
+          <div id="rc-actions" style="display:grid;gap:10px">
+            <button class="btn btn-primary btn-block" id="rc-help" type="button">
+              🩸 I can help
+            </button>
+            <button class="btn btn-outline btn-block" id="rc-share" type="button">
+              ↗ Share this request
+            </button>
+          </div>
+
+          <div id="rc-msg" role="alert"></div>
+
+          <!-- Phone verification, revealed only when a signed-out visitor taps
+               "I can help". The donor's number is shared with the requester
+               alone, so we must know who is accepting. -->
+          <div id="rc-auth" class="hidden" style="margin-top:14px">
+            <p class="muted" style="font-size:0.9rem">Verify your phone so the patient's
+              family knows who is coming. Your number is shared only with them.</p>
+            <form id="rc-phone-form" novalidate>
+              <div class="form-group">
+                <label for="rc-phone">Bangladeshi mobile number</label>
+                <input type="tel" id="rc-phone" inputmode="tel" autocomplete="tel"
+                       placeholder="01712 345678" required>
+                <p class="form-hint">Formats accepted: 01XXXXXXXXX, +8801XXXXXXXXX</p>
+              </div>
+              <button class="btn btn-primary btn-block" id="rc-send-otp" type="submit">Send code</button>
+            </form>
+            <form id="rc-otp-form" class="hidden" novalidate>
+              <div class="form-group">
+                <label for="rc-otp">6-digit code sent to <span id="rc-otp-label"></span></label>
+                <input type="text" id="rc-otp" inputmode="numeric" autocomplete="one-time-code"
+                       pattern="[0-9]{6}" maxlength="6" placeholder="123456" required>
+              </div>
+              <button class="btn btn-primary btn-block" id="rc-verify-otp" type="submit">Verify &amp; continue</button>
+            </form>
+            <div id="rc-recaptcha"></div>
+          </div>
+
+          <!-- Requester contact, revealed only after this donor accepts. -->
+          <div id="rc-contact" class="alert alert-ok hidden" role="status" style="margin-top:14px"></div>
+
+          <p class="form-hint" style="margin-top:14px">
+            🔒 For everyone's safety, the requester's phone number is revealed
+            <strong>to a donor who accepts</strong> — it is never shown publicly.
+          </p>
+        </div>
+
+        <!-- Donors who accepted. Shown ONLY to the requester (security rules
+             scope this subcollection to the two parties). Without it a web
+             requester — who has no device token to push to — never learns that
+             anyone offered to help. -->
+        <div class="card share-card hidden" id="rc-responses" style="margin-top:16px">
+          <h2 style="font-size:1.15rem">Donors who accepted</h2>
+          <p class="muted" style="font-size:0.9rem" id="rc-responses-sub">
+            These donors offered to help. Call them to arrange the donation.
+          </p>
+          <div id="rc-responses-list"></div>
+        </div>
+        <p class="center bn muted" lang="bn" style="margin-top:16px">আপনার এক ব্যাগ রক্ত বাঁচাতে পারে একটি জীবন।</p>
+      </div>
+
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <!-- Auth is needed to tell whether the viewer is the requester, which
+       decides if the "Donors who accepted" panel is shown. -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="js/bd-data.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const id = new URLSearchParams(location.search).get("id");
+      let currentRequest = null;   // the loaded request, needed by acceptAsDonor
+      const show = function (which) {
+        ["state-loading", "state-missing", "state-card"].forEach(function (s) {
+          document.getElementById(s).classList.toggle("hidden", s !== which);
+        });
+      };
+
+      function renderRequest(r) {
+        currentRequest = r;
+        document.getElementById("rc-chip").innerHTML = DB.groupChip(r.bloodGroup, "lg");
+        document.getElementById("rc-title").textContent =
+          (r.bloodGroup || "?") + " blood needed";
+        document.title = (r.bloodGroup || "?") + " needed at " + (r.hospitalName || "hospital") + " — HemoLink";
+
+        document.getElementById("rc-badges").innerHTML =
+          DB.urgencyBadge(r.urgency) + " " + DB.statusBadge(r.status);
+
+        document.getElementById("rc-hospital").textContent = r.hospitalName || "—";
+        document.getElementById("rc-address").textContent = r.address || "—";
+        document.getElementById("rc-area").textContent = r.area || "—";
+        document.getElementById("rc-units").textContent =
+          (r.unitsNeeded || 1) + " unit" + ((r.unitsNeeded || 1) > 1 ? "s" : "");
+        document.getElementById("rc-condition").textContent = r.patientCondition || "Not specified";
+        document.getElementById("rc-requester").textContent = r.requesterName || "Anonymous";
+        document.getElementById("rc-time").textContent = DB.timeAgo(r.createdAt);
+
+        // Fulfilled / cancelled states: keep the card readable but retire the CTA.
+        if (r.status === "fulfilled" || r.status === "cancelled") {
+          document.getElementById(r.status === "fulfilled" ? "rc-closed-note" : "rc-cancelled-note")
+            .classList.remove("hidden");
+          const help = document.getElementById("rc-help");
+          help.disabled = true;
+          help.setAttribute("aria-disabled", "true");
+          help.classList.remove("btn-primary");
+          help.classList.add("btn-ghost");
+          help.textContent = "This request is closed";
+        }
+        show("state-card");
+      }
+
+      /* Share button: native share sheet where available, clipboard fallback. */
+      document.getElementById("rc-share").addEventListener("click", function () {
+        const btn = this;
+        const payload = {
+          title: document.title,
+          text: "🩸 " + document.getElementById("rc-title").textContent +
+                " at " + document.getElementById("rc-hospital").textContent +
+                " — can you help?",
+          url: location.href,
+        };
+        if (navigator.share) {
+          navigator.share(payload).catch(function () { /* user dismissed — fine */ });
+        } else {
+          navigator.clipboard.writeText(payload.text + " " + payload.url).then(function () {
+            const old = btn.textContent;
+            btn.textContent = "✓ Link copied!";
+            setTimeout(function () { btn.textContent = old; }, 2000);
+          });
+        }
+      });
+
+      /* ---- Load the request ---- */
+      if (!id) { show("state-missing"); return; }
+
+      if (!DB.isConfigured()) {
+        // Demo mode: serve the matching sample request if the id is a demo id.
+        const demo = DB.DEMO_REQUESTS.find(function (r) { return r.id === id; });
+        if (demo) renderRequest(demo); else show("state-missing");
+        return;
+      }
+
+      /* ---- "I can help": accept from the web ----
+         The mobile app is not published yet, so this button is the only way a
+         donor arriving from a shared link can actually respond. It mirrors the
+         app's acceptRequest exactly (same field names) so notifyOnResponse and
+         the requester's panel work identically for both clients. */
+      function rcSay(kind, text) {
+        const el = document.getElementById("rc-msg");
+        el.innerHTML = text
+          ? '<div class="alert alert-' + kind + '" style="margin-top:12px">' + DB.esc(text) + "</div>"
+          : "";
+      }
+
+      let recaptcha = null;
+      function getRecaptcha() {
+        if (!recaptcha) {
+          recaptcha = new firebase.auth.RecaptchaVerifier("rc-recaptcha", { size: "invisible" });
+        }
+        return recaptcha;
+      }
+
+      let confirmationResult = null;
+
+      document.getElementById("rc-help").addEventListener("click", function () {
+        if (!DB.isConfigured()) {
+          rcSay("info", "Accepting needs Firebase. Paste your project config into js/firebase-config.js first.");
+          return;
+        }
+        if (!firebase.auth().currentUser) {
+          document.getElementById("rc-auth").classList.remove("hidden");
+          document.getElementById("rc-phone").focus();
+          return;
+        }
+        acceptAsDonor();
+      });
+
+      document.getElementById("rc-phone-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const phone = DB.normalizeBdPhone(document.getElementById("rc-phone").value);
+        if (!phone) {
+          rcSay("error", "That doesn't look like a Bangladeshi mobile number. Try 01712 345678.");
+          return;
+        }
+        rcSay("", "");
+        const btn = document.getElementById("rc-send-otp");
+        btn.disabled = true; btn.textContent = "Sending…";
+        firebase.auth().signInWithPhoneNumber(phone, getRecaptcha())
+          .then(function (result) {
+            confirmationResult = result;
+            document.getElementById("rc-otp-label").textContent = phone;
+            document.getElementById("rc-phone-form").classList.add("hidden");
+            document.getElementById("rc-otp-form").classList.remove("hidden");
+            document.getElementById("rc-otp").focus();
+          })
+          .catch(function (err) {
+            console.warn("OTP send failed:", err);
+            rcSay("error", "Could not send the code (" + err.code + "). Check the number and try again.");
+            if (recaptcha) { recaptcha.clear(); recaptcha = null; }
+          })
+          .finally(function () { btn.disabled = false; btn.textContent = "Send code"; });
+      });
+
+      document.getElementById("rc-otp-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const code = document.getElementById("rc-otp").value.trim();
+        if (!/^\d{6}$/.test(code)) { rcSay("error", "Enter the 6-digit code from the SMS."); return; }
+        const btn = document.getElementById("rc-verify-otp");
+        btn.disabled = true; btn.textContent = "Verifying…";
+        confirmationResult.confirm(code)
+          .then(function () {
+            rcSay("", "");
+            document.getElementById("rc-auth").classList.add("hidden");
+            acceptAsDonor();
+          })
+          .catch(function (err) {
+            console.warn("OTP verify failed:", err);
+            rcSay("error", "Wrong or expired code — please try again.");
+          })
+          .finally(function () { btn.disabled = false; btn.textContent = "Verify & continue"; });
+      });
+
+      function acceptAsDonor() {
+        const user = firebase.auth().currentUser;
+        if (!user || !currentRequest) return;
+        const btn = document.getElementById("rc-help");
+        btn.disabled = true; btn.textContent = "Accepting…";
+        const db = DB.db();
+
+        db.collection("users").doc(user.uid).get()
+          .then(function (doc) {
+            const me = doc.exists ? doc.data() : {};
+            // Never let someone accept a request their group cannot serve —
+            // the hospital cross-matches anyway, but sending the wrong donor
+            // wastes the hours the patient does not have.
+            if (me.bloodGroup && !DB.canDonate(me.bloodGroup, currentRequest.bloodGroup)) {
+              const err = new Error("incompatible");
+              err.incompatible = me.bloodGroup;
+              throw err;
+            }
+            return db.collection("requests").doc(id).collection("responses").doc(user.uid)
+              .set({
+                donorId: user.uid,
+                donorName: me.name || "A donor",
+                donorPhone: user.phoneNumber || me.phone || "",
+                bloodGroup: me.bloodGroup || "",
+                status: "accepted",
+                createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+              });
+          })
+          .then(function () {
+            return db.collection("users").doc(currentRequest.requesterId).get();
+          })
+          .then(function (doc) {
+            const phone = (doc.exists && doc.data().phone) || "";
+            const box = document.getElementById("rc-contact");
+            box.classList.remove("hidden");
+            box.innerHTML = phone
+              ? "✓ Thank you. Call " + DB.esc(currentRequest.requesterName || "the requester") +
+                ' now: <a href="tel:' + encodeURIComponent(phone) + '">' + DB.esc(phone) + "</a>"
+              : "✓ Your offer was recorded. The requester can see your number and will call you.";
+            btn.textContent = "✓ You accepted this request";
+          })
+          .catch(function (err) {
+            if (err && err.incompatible) {
+              rcSay("error", "Your blood group (" + err.incompatible + ") cannot be given to a " +
+                currentRequest.bloodGroup + " patient. Please share this request instead.");
+            } else {
+              console.warn("Accept failed:", err);
+              rcSay("error", "Could not record your offer (" + (err.code || "error") + "). Please try again.");
+            }
+            btn.disabled = false;
+            btn.textContent = "🩸 I can help";
+          });
+      }
+
+      /* ---- Donors who accepted (requester's view) ----
+         The requester may have no way to receive a push (no app installed, or
+         they posted from the website), so notifyOnResponse alone leaves an
+         acceptance invisible. Stream the responses here instead. Security
+         rules already restrict this subcollection to the requester, the donor
+         and admins — a stranger opening the link reads nothing. */
+      function watchResponses(requesterId) {
+        const panel = document.getElementById("rc-responses");
+        const list = document.getElementById("rc-responses-list");
+        const sub = document.getElementById("rc-responses-sub");
+
+        firebase.auth().onAuthStateChanged(function (user) {
+          if (!user || user.uid !== requesterId) return;  // not the requester
+          DB.db().collection("requests").doc(id).collection("responses")
+            .orderBy("createdAt")
+            .onSnapshot(function (snap) {
+              panel.classList.remove("hidden");
+              if (snap.empty) {
+                sub.textContent = "No donor has accepted yet. Keep the link shared — " +
+                  "you will see their name and number here the moment someone accepts.";
+                list.innerHTML = "";
+                return;
+              }
+              sub.textContent = "These donors offered to help. Call them to arrange the donation.";
+              list.innerHTML = snap.docs.map(function (d) {
+                const r = d.data();
+                const phone = r.donorPhone || "";
+                return '<div class="share-row">' +
+                  '<span class="k">' + DB.esc(r.donorName || "Donor") +
+                  (r.bloodGroup ? " · " + DB.esc(r.bloodGroup) : "") + "</span>" +
+                  '<span class="v">' + (phone
+                    ? '<a href="tel:' + encodeURIComponent(phone) + '">' + DB.esc(phone) + "</a>"
+                    : "number unavailable") + "</span></div>";
+              }).join("");
+            }, function (err) {
+              console.warn("Could not stream responses:", err);
+            });
+        });
+      }
+
+      DB.db().collection("requests").doc(id).get()
+        .then(function (doc) {
+          if (!doc.exists) { show("state-missing"); return; }
+          const data = doc.data();
+          renderRequest(data);
+          watchResponses(data.requesterId);
+        })
+        .catch(function (err) {
+          console.warn("Failed to load request:", err);
+          show("state-missing");
+        });
+    })();
+  </script>
+</body>
+</html>

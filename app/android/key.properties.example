@@ -1,0 +1,8 @@
+# Release signing for the Play Store upload key. Copy to android/key.properties
+# (git-ignored) and place the keystore at android/app/upload-keystore.jks.
+# Without this file, release builds fall back to the debug key so
+# `flutter run --release` still works on a fresh clone.
+storePassword=REPLACE_ME
+keyPassword=REPLACE_ME
+keyAlias=upload
+storeFile=upload-keystore.jks

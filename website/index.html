@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HemoLink — Blood Donation | রক্ত দিন, জীবন বাঁচান</title>
+  <meta name="description" content="HemoLink — request blood, find donors and hospitals across Bangladesh in minutes.">
+  <link rel="icon" type="image/png" href="assets/hemolink-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-root="" data-page="home">
+
+  <div id="site-banner"></div>
+  <header id="site-header"></header>
+
+  <main>
+    <!-- ============ Hero ============ -->
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="hero-tagline" lang="bn">রক্ত দিন, জীবন বাঁচান</p>
+          <h1>Blood, when every minute counts.</h1>
+          <p class="muted">
+            HemoLink connects patients with verified voluntary donors across
+            Bangladesh. Post a request, and nearby compatible donors are alerted
+            instantly.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="create.html">🩸 Request blood now</a>
+            <a class="btn btn-outline" href="donate.html">❤ Become a donor</a>
+            <a class="btn btn-outline" href="requests.html">See live requests</a>
+          </div>
+        </div>
+        <div class="hero-art">
+          <img src="assets/hemolink-logo.png" alt="HemoLink logo">
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Live stats strip ============ -->
+    <section class="section" style="padding-top:0">
+      <div class="container">
+        <div class="card stats-strip" aria-label="Live statistics">
+          <div class="stat"><b id="stat-open">—</b><span>Open requests right now</span></div>
+          <div class="stat"><b id="stat-donors">—</b><span>Registered donors</span></div>
+          <div class="stat"><b id="stat-fulfilled">—</b><span>Requests fulfilled</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ How it works ============ -->
+    <section class="section">
+      <div class="container">
+        <h2 class="section-title">How it works</h2>
+        <p class="section-sub">Three steps between a request and a donation — usually under an hour.</p>
+        <div class="steps">
+          <div class="card step">
+            <span class="step-num" aria-hidden="true">1</span>
+            <h3>Request</h3>
+            <p class="muted">Post the blood group, hospital and urgency in under 90 seconds. No account? Just verify your phone.</p>
+          </div>
+          <div class="card step">
+            <span class="step-num" aria-hidden="true">2</span>
+            <h3>Match</h3>
+            <p class="muted">Compatible, available donors near the hospital are notified — instantly by push if they have the app, and on the live board either way. No public phone numbers.</p>
+          </div>
+          <div class="card step">
+            <span class="step-num" aria-hidden="true">3</span>
+            <h3>Donate</h3>
+            <p class="muted">A donor accepts, you get their contact in the app, and you meet at the hospital's blood bank.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Live board preview ============ -->
+    <section class="section" style="padding-top:0">
+      <div class="container">
+        <h2 class="section-title">Latest open requests</h2>
+        <p class="section-sub">Someone near you may need your group today.</p>
+        <div class="card-grid" id="latest-requests" aria-live="polite">
+          <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+        </div>
+        <p class="center" style="margin-top:22px">
+          <a class="btn btn-outline" href="requests.html">View all requests →</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- ============ Compatibility table ============ -->
+    <section class="section" id="compat" style="padding-top:0">
+      <div class="container">
+        <h2 class="section-title">Blood group compatibility</h2>
+        <p class="section-sub">Who can donate to whom. When in doubt, the hospital's blood bank always cross-matches before transfusion.</p>
+        <div class="table-wrap">
+          <table class="db-table" style="text-align:center">
+            <caption class="muted" style="caption-side:bottom;padding:8px;font-size:0.8rem">
+              ✓ = compatible donation · Rows are the patient, columns are the donor.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Patient ↓ / Donor →</th>
+                <th scope="col">O−</th><th scope="col">O+</th>
+                <th scope="col">A−</th><th scope="col">A+</th>
+                <th scope="col">B−</th><th scope="col">B+</th>
+                <th scope="col">AB−</th><th scope="col">AB+</th>
+              </tr>
+            </thead>
+            <tbody id="compat-body"><!-- filled by script --></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ App CTA ============ -->
+    <section class="section" id="app" style="padding-top:0">
+      <div class="container">
+        <div class="card" style="text-align:center;padding:40px 20px">
+          <h2>Get the HemoLink app</h2>
+          <p class="section-sub" style="margin-bottom:18px">
+            Donors get instant push alerts, a donation cooldown tracker and a verified-donor badge.
+            <span class="bn" lang="bn">অ্যাপে ডোনারদের সাথে সরাসরি যোগাযোগ করুন।</span>
+          </p>
+          <div class="hero-actions" style="justify-content:center">
+            <a class="btn btn-primary" href="#" aria-disabled="true" title="Play Store link coming soon">▶ Google Play — coming soon</a>
+            <a class="btn btn-ghost" href="requests.html">Or use the web board</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <!-- Firebase compat SDKs (CDN, no build step) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="js/bd-data.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      /* ---- Compatibility table (static medical reference data) ----
+         Key = patient group, value = donor groups that are safe. */
+      const CAN_RECEIVE_FROM = {
+        "O-":  ["O-"],
+        "O+":  ["O-", "O+"],
+        "A-":  ["O-", "A-"],
+        "A+":  ["O-", "O+", "A-", "A+"],
+        "B-":  ["O-", "B-"],
+        "B+":  ["O-", "O+", "B-", "B+"],
+        "AB-": ["O-", "A-", "B-", "AB-"],
+        "AB+": ["O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"],
+      };
+      const ORDER = ["O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"];
+      document.getElementById("compat-body").innerHTML = ORDER.map(function (patient) {
+        return "<tr><th scope=\"row\">" + patient.replace("-", "−") + "</th>" +
+          ORDER.map(function (donor) {
+            const ok = CAN_RECEIVE_FROM[patient].includes(donor);
+            return ok
+              ? '<td class="yes" aria-label="compatible">✓</td>'
+              : '<td class="no" aria-label="not compatible">—</td>';
+          }).join("") + "</tr>";
+      }).join("");
+
+      /* ---- Live stats + latest requests ---- */
+      const latestEl = document.getElementById("latest-requests");
+
+      function renderDemo() {
+        latestEl.innerHTML = DB.DEMO_REQUESTS.slice(0, 6)
+          .map(function (r) { return DB.requestCard(r.id, r); })
+          .join("");
+      }
+
+      if (!DB.isConfigured()) { renderDemo(); return; }
+
+      const db = DB.db();
+
+      // Count helper: try the aggregate count() API, fall back to a capped get().
+      function countInto(el, query) {
+        const target = document.getElementById(el);
+        const p = (typeof query.count === "function")
+          ? query.count().get().then(function (s) { return s.data().count; })
+          : query.limit(500).get().then(function (s) { return s.size; });
+        p.then(function (n) { target.textContent = n.toLocaleString(); })
+         .catch(function () { target.textContent = "—"; }); // e.g. rules deny public read
+      }
+
+      countInto("stat-open", db.collection("requests").where("status", "==", "open"));
+      countInto("stat-fulfilled", db.collection("requests").where("status", "==", "fulfilled"));
+
+      // Donor total comes from the public aggregate, not from counting
+      // users/{uid} — that collection is readable only to signed-in accounts
+      // (it holds phone numbers), so counting it here always failed and left
+      // this stat showing "—" to every logged-out visitor.
+      db.doc("stats/public").get({ source: "server" })
+        .then(function (doc) {
+          const n = (doc.exists && doc.data().donorCount) || 0;
+          document.getElementById("stat-donors").textContent = n.toLocaleString();
+        })
+        .catch(function () { document.getElementById("stat-donors").textContent = "—"; });
+
+      // Latest 6 open requests. Requires a composite index (status + createdAt);
+      // Firestore prints a create-index link in the console the first time.
+      db.collection("requests")
+        .where("status", "==", "open")
+        .orderBy("createdAt", "desc")
+        .limit(6)
+        // source:"server" — without it an unreachable server resolves from the
+        // (empty) local cache and the page cheerfully reports "No open requests
+        // right now — that's good news." A donor would read that as nobody
+        // needing blood. Fail loudly instead so the catch below runs.
+        .get({ source: "server" })
+        .then(function (snap) {
+          if (snap.empty) {
+            latestEl.innerHTML =
+              '<div class="empty-state" style="grid-column:1/-1"><div class="big">🩸</div>' +
+              "No open requests right now — that's good news.</div>";
+            return;
+          }
+          latestEl.innerHTML = snap.docs
+            .map(function (d) { return DB.requestCard(d.id, d.data()); })
+            .join("");
+        })
+        .catch(function (err) {
+          // NEVER fall back to DEMO_REQUESTS here. They render identically to
+          // real cards, so a failed query would show visitors six fabricated
+          // emergencies — naming real hospitals — that no one can act on. An
+          // honest error is the only safe outcome, matching requests.html.
+          console.warn("Could not load requests (check firestore.rules / index):", err);
+          latestEl.innerHTML =
+            '<div class="empty-state" style="grid-column:1/-1"><div class="big">⚠</div>' +
+            "<p>Could not load live requests just now. " +
+            '<a href="requests.html">Open the live board</a> or refresh the page.</p></div>';
+        });
+    })();
+  </script>
+</body>
+</html>

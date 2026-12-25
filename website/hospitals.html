@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hospital Directory — HemoLink</title>
+  <meta name="description" content="Hospitals and blood banks across Bangladesh — call or get directions in one tap.">
+  <link rel="icon" type="image/png" href="assets/hemolink-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-root="" data-page="hospitals">
+
+  <div id="site-banner"></div>
+  <header id="site-header"></header>
+
+  <main class="section">
+    <div class="container">
+      <h1>Hospital directory</h1>
+      <p class="muted">Major hospitals and blood banks. Always confirm stock by phone before travelling.</p>
+
+      <div class="filter-bar" role="group" aria-label="Filter hospitals">
+        <input type="search" id="f-q" aria-label="Search by area or hospital name"
+               placeholder="Search area or hospital… (e.g. Mirpur)" autocomplete="off">
+        <select id="f-division" aria-label="Filter by division">
+          <option value="">All divisions</option>
+        </select>
+        <select id="f-district" aria-label="Filter by district">
+          <option value="">All districts</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" id="f-clear" type="button" style="align-self:center">Clear</button>
+      </div>
+
+      <p class="muted" id="hosp-count" aria-live="polite"></p>
+
+      <div class="card-grid" id="hosp-grid" aria-live="polite">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="js/bd-data.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const grid = document.getElementById("hosp-grid");
+      const countEl = document.getElementById("hosp-count");
+      const fDivision = document.getElementById("f-division");
+      const fDistrict = document.getElementById("f-district");
+      const fQ = document.getElementById("f-q");
+
+      let hospitals = []; // working set (Firestore or fallback)
+
+      /** Google Maps directions link — coordinates first, name search fallback. */
+      function mapsUrl(h) {
+        if (h.lat != null && h.lng != null) {
+          return "https://www.google.com/maps/search/?api=1&query=" + h.lat + "," + h.lng;
+        }
+        return "https://www.google.com/maps/search/?api=1&query=" +
+          encodeURIComponent(h.name + " " + h.district + " Bangladesh");
+      }
+
+      function hospitalCard(h) {
+        return (
+          '<div class="card">' +
+          '<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">' +
+          "<h3 style=\"font-size:1.02rem;margin:0\">" + DB.esc(h.name) + "</h3>" +
+          (h.hasBloodBank
+            ? '<span class="sbadge sb-fulfilled" title="Has a blood bank">🩸 Blood bank</span>'
+            : "") +
+          "</div>" +
+          '<p class="req-meta" style="margin:6px 0 12px">' +
+          (h.area ? DB.esc(h.area) + " · " : "") +
+          DB.esc(h.district) + " · " + DB.esc(h.division) + " division · " +
+          (h.type === "private" ? "Private" : "Public") + "</p>" +
+          '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
+          (h.contact
+            ? '<a class="btn btn-outline btn-sm" href="tel:' + DB.esc(h.contact) + '">📞 Call</a>'
+            : "") +
+          '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + mapsUrl(h) + '">🗺 Directions</a>' +
+          "</div></div>"
+        );
+      }
+
+      function buildFilters() {
+        const divisions = Array.from(new Set(hospitals.map(function (h) { return h.division; }))).filter(Boolean).sort();
+        fDivision.innerHTML = '<option value="">All divisions</option>' +
+          divisions.map(function (d) { return '<option value="' + DB.esc(d) + '">' + DB.esc(d) + "</option>"; }).join("");
+        rebuildDistricts();
+      }
+
+      /* District list narrows to the chosen division. */
+      function rebuildDistricts() {
+        const dv = fDivision.value;
+        const districts = Array.from(new Set(
+          hospitals
+            .filter(function (h) { return !dv || h.division === dv; })
+            .map(function (h) { return h.district; })
+        )).filter(Boolean).sort();
+        const current = fDistrict.value;
+        fDistrict.innerHTML = '<option value="">All districts</option>' +
+          districts.map(function (d) { return '<option value="' + DB.esc(d) + '">' + DB.esc(d) + "</option>"; }).join("");
+        if (districts.includes(current)) fDistrict.value = current;
+      }
+
+      function render() {
+        const dv = fDivision.value, dt = fDistrict.value;
+        const q = fQ.value.trim().toLowerCase();
+        const list = hospitals.filter(function (h) {
+          if (dv && h.division !== dv) return false;
+          if (dt && h.district !== dt) return false;
+          if (!q) return true;
+          // Area search: "mirpur" matches locality, hospital name or district.
+          const hay = ((h.area || "") + " " + h.name + " " + h.district).toLowerCase();
+          return hay.indexOf(q) !== -1;
+        });
+        countEl.textContent = list.length + " hospital" + (list.length === 1 ? "" : "s");
+        grid.innerHTML = list.length
+          ? list.map(hospitalCard).join("")
+          : '<div class="empty-state" style="grid-column:1/-1"><div class="big">🏥</div>No hospitals match these filters.</div>';
+      }
+
+      fDivision.addEventListener("change", function () { rebuildDistricts(); render(); });
+      fDistrict.addEventListener("change", render);
+      fQ.addEventListener("input", render);
+      document.getElementById("f-clear").addEventListener("click", function () {
+        fQ.value = ""; fDivision.value = ""; rebuildDistricts(); fDistrict.value = "";
+        render();
+      });
+
+      function useFallback() {
+        hospitals = DB.FALLBACK_HOSPITALS.slice();
+        buildFilters(); render();
+      }
+
+      /* Firestore first (rules allow public read on hospitals),
+         embedded copy of hospitals.json as the offline fallback. */
+      if (!DB.isConfigured()) { useFallback(); return; }
+
+      DB.db().collection("hospitals").orderBy("name").get()
+        .then(function (snap) {
+          if (snap.empty) { useFallback(); return; } // collection not seeded yet
+          hospitals = snap.docs.map(function (d) {
+            const h = d.data(); h.id = d.id; return h;
+          });
+          buildFilters(); render();
+        })
+        .catch(function (err) {
+          console.warn("Hospitals load failed, using bundled list:", err);
+          useFallback();
+        });
+    })();
+  </script>
+</body>
+</html>

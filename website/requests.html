@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live Blood Requests — HemoLink</title>
+  <meta name="description" content="Live board of open blood requests across Bangladesh. Filter by blood group, area and urgency.">
+  <link rel="icon" type="image/png" href="assets/hemolink-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-root="" data-page="requests">
+
+  <div id="site-banner"></div>
+  <header id="site-header"></header>
+
+  <main class="section">
+    <div class="container">
+      <h1>Live request board</h1>
+      <p class="muted">Open blood requests, updating in real time. <span class="bn" lang="bn">আপনার এক ব্যাগ রক্ত কারো পুরো পৃথিবী।</span></p>
+
+      <!-- Filters -->
+      <div class="filter-bar" role="group" aria-label="Filter requests">
+        <select id="f-group" aria-label="Filter by blood group">
+          <option value="">All blood groups</option>
+        </select>
+        <select id="f-area" aria-label="Filter by district or area">
+          <option value="">All areas</option>
+        </select>
+        <select id="f-urgency" aria-label="Filter by urgency">
+          <option value="">All urgency levels</option>
+          <option value="emergency">⚠ Emergency</option>
+          <option value="urgent">● Urgent</option>
+          <option value="normal">○ Normal</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" id="f-clear" type="button" style="align-self:center">Clear filters</button>
+      </div>
+
+      <p class="muted" id="board-count" aria-live="polite"></p>
+
+      <div class="card-grid" id="board" aria-live="polite">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="js/bd-data.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const board = document.getElementById("board");
+      const countEl = document.getElementById("board-count");
+      const fGroup = document.getElementById("f-group");
+      const fArea = document.getElementById("f-area");
+      const fUrgency = document.getElementById("f-urgency");
+
+      // Populate the blood-group filter from the shared list.
+      DB.BLOOD_GROUPS.forEach(function (g) {
+        const o = document.createElement("option");
+        o.value = g; o.textContent = g.replace("-", "−");
+        fGroup.appendChild(o);
+      });
+
+      /* All open requests are kept in memory (the board is small);
+         filters are applied client-side so no extra Firestore
+         composite indexes are needed. */
+      let allRequests = []; // [{id, data}]
+
+      function rebuildAreaFilter() {
+        const current = fArea.value;
+        const areas = Array.from(new Set(allRequests.map(function (r) { return r.data.area; })))
+          .filter(Boolean).sort();
+        fArea.innerHTML = '<option value="">All areas</option>' +
+          areas.map(function (a) {
+            return '<option value="' + DB.esc(a) + '">' + DB.esc(a) + "</option>";
+          }).join("");
+        if (areas.includes(current)) fArea.value = current;
+      }
+
+      function render() {
+        const g = fGroup.value, a = fArea.value, u = fUrgency.value;
+        const filtered = allRequests.filter(function (r) {
+          return (!g || r.data.bloodGroup === g) &&
+                 (!a || r.data.area === a) &&
+                 (!u || r.data.urgency === u);
+        });
+
+        countEl.textContent = filtered.length + " open request" + (filtered.length === 1 ? "" : "s") +
+          (filtered.length !== allRequests.length ? " (of " + allRequests.length + ")" : "");
+
+        if (filtered.length === 0) {
+          board.innerHTML =
+            '<div class="empty-state" style="grid-column:1/-1"><div class="big">🩸</div>' +
+            "<p>No matching open requests.</p>" +
+            '<a class="btn btn-primary" href="create.html">Create a request</a></div>';
+          return;
+        }
+        board.innerHTML = filtered
+          .map(function (r) { return DB.requestCard(r.id, r.data); })
+          .join("");
+      }
+
+      [fGroup, fArea, fUrgency].forEach(function (el) {
+        el.addEventListener("change", render);
+      });
+      document.getElementById("f-clear").addEventListener("click", function () {
+        fGroup.value = ""; fArea.value = ""; fUrgency.value = "";
+        render();
+      });
+
+      /* ---- Data source ---- */
+      if (!DB.isConfigured()) {
+        // Demo mode: show sample data so the layout can be reviewed.
+        allRequests = DB.DEMO_REQUESTS.map(function (r) { return { id: r.id, data: r }; });
+        rebuildAreaFilter();
+        render();
+        return;
+      }
+
+      // Live mode: real-time updates via onSnapshot. Needs composite index
+      // (status ASC, createdAt DESC) — Firestore logs a create link on first run.
+      DB.db().collection("requests")
+        .where("status", "==", "open")
+        .orderBy("createdAt", "desc")
+        .limit(200)
+        .onSnapshot(
+          function (snap) {
+            allRequests = snap.docs.map(function (d) { return { id: d.id, data: d.data() }; });
+            rebuildAreaFilter();
+            render();
+          },
+          function (err) {
+            console.warn("Request board stream failed:", err);
+            board.innerHTML =
+              '<div class="empty-state" style="grid-column:1/-1"><div class="big">⚠</div>' +
+              "<p>Could not load the live board. Check your connection " +
+              "(or the Firestore security rules if you are the admin).</p></div>";
+            countEl.textContent = "";
+          }
+        );
+    })();
+  </script>
+</body>
+</html>

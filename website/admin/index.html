@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Panel — HemoLink</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" href="../assets/hemolink-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body data-root="../" data-page="">
+
+  <div id="site-banner"></div>
+  <header id="site-header"></header>
+
+  <main class="section">
+    <div class="container">
+      <h1>Admin panel</h1>
+      <p class="muted">HemoLink operations — verification, requests and the hospital directory.</p>
+
+      <div id="msg" role="alert"></div>
+
+      <!-- ============ Sign-in ============ -->
+      <section class="card hidden" id="admin-auth" style="max-width:520px">
+        <h2 style="font-size:1.15rem">Admin sign-in</h2>
+        <p class="muted" style="font-size:0.9rem">Sign in with the phone number registered as an administrator.</p>
+
+        <form id="phone-form" novalidate>
+          <div class="form-group">
+            <label for="phone">Phone number</label>
+            <input type="tel" id="phone" inputmode="tel" autocomplete="tel" placeholder="01712 345678" required>
+          </div>
+          <button class="btn btn-primary btn-block" id="send-otp" type="submit">Send code</button>
+        </form>
+
+        <form id="otp-form" class="hidden" novalidate>
+          <div class="form-group">
+            <label for="otp">6-digit code sent to <span id="otp-phone-label"></span></label>
+            <input type="text" id="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">Verify &amp; sign in</button>
+          <button class="btn btn-ghost btn-block" id="change-phone" type="button" style="margin-top:8px">Use a different number</button>
+        </form>
+
+        <div id="recaptcha-container"></div>
+      </section>
+
+      <!-- ============ Access denied ============ -->
+      <section class="card hidden center" id="admin-denied" style="max-width:520px;padding:40px 20px">
+        <div style="font-size:2.6rem" aria-hidden="true">🚫</div>
+        <h2>Access denied</h2>
+        <p class="muted">This account (<span id="denied-phone"></span>) is not an administrator.
+          Admins are listed in the <code>admins</code> Firestore collection by their auth UID.</p>
+        <button class="btn btn-outline" id="denied-signout" type="button">Sign out</button>
+      </section>
+
+      <!-- ============ Panel ============ -->
+      <section class="hidden" id="admin-app">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+          <span class="muted" style="font-size:0.9rem">Signed in as <strong id="admin-phone"></strong></span>
+          <button class="btn btn-ghost btn-sm" id="admin-signout" type="button">Sign out</button>
+        </div>
+
+        <div class="admin-tabs" role="tablist" aria-label="Admin sections">
+          <button role="tab" class="active" data-tab="tab-dashboard" aria-selected="true">Dashboard</button>
+          <button role="tab" data-tab="tab-verify" aria-selected="false">Verification queue</button>
+          <button role="tab" data-tab="tab-requests" aria-selected="false">Requests</button>
+          <button role="tab" data-tab="tab-hospitals" aria-selected="false">Hospitals</button>
+        </div>
+
+        <!-- Tab 1: Dashboard -->
+        <div id="tab-dashboard" role="tabpanel">
+          <div class="metric-grid">
+            <div class="card metric"><b id="m-users">—</b><span>Total users</span></div>
+            <div class="card metric"><b id="m-verified">—</b><span>Verified donors</span></div>
+            <div class="card metric"><b id="m-open">—</b><span>Open requests</span></div>
+            <div class="card metric"><b id="m-fulfilled">—</b><span>Fulfilled requests</span></div>
+            <div class="card metric"><b id="m-rate">—</b><span>Fulfillment rate</span></div>
+          </div>
+          <h3>Recent requests</h3>
+          <div class="table-wrap">
+            <table class="db-table">
+              <thead><tr><th>Group</th><th>Hospital</th><th>Area</th><th>Urgency</th><th>Status</th><th>Posted</th></tr></thead>
+              <tbody id="dash-recent"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 2: Verification queue -->
+        <div id="tab-verify" role="tabpanel" class="hidden">
+          <p class="muted">Users who submitted NID verification and are awaiting review.
+            View the NID itself in the Firebase console / server tools — it is never client-readable.</p>
+          <div class="table-wrap">
+            <table class="db-table">
+              <thead><tr><th>Name</th><th>Phone</th><th>Group</th><th>Area</th><th>Actions</th></tr></thead>
+              <tbody id="verify-body"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 3: Requests review -->
+        <div id="tab-requests" role="tabpanel" class="hidden">
+          <div class="filter-bar">
+            <select id="req-status-filter" aria-label="Filter by status">
+              <option value="">All statuses</option>
+              <option value="open">Open</option>
+              <option value="matched">Matched</option>
+              <option value="fulfilled">Fulfilled</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="db-table">
+              <thead><tr><th>Group</th><th>Hospital</th><th>Area</th><th>Requester</th><th>Urgency</th><th>Status</th><th>Posted</th><th>Actions</th></tr></thead>
+              <tbody id="req-body"><tr><td colspan="8" class="muted">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 4: Hospitals -->
+        <div id="tab-hospitals" role="tabpanel" class="hidden">
+          <div class="card" style="margin-bottom:22px">
+            <p class="muted" style="margin-bottom:10px">Start by importing the bundled
+              nationwide directory (all 64 districts), then add or delete entries as needed.</p>
+            <button class="btn btn-outline" id="hosp-import" type="button" style="margin-bottom:18px">⬇ Import full directory</button>
+            <h3>Add hospital</h3>
+            <form id="hospital-form" novalidate>
+              <div class="form-row">
+                <div class="form-group" style="flex:2 1 260px">
+                  <label for="h-name">Name</label>
+                  <input type="text" id="h-name" maxlength="120" required>
+                </div>
+                <div class="form-group">
+                  <label for="h-district">District</label>
+                  <input type="text" id="h-district" maxlength="60" required>
+                </div>
+                <div class="form-group">
+                  <label for="h-division">Division</label>
+                  <select id="h-division" required>
+                    <option value="Dhaka">Dhaka</option><option value="Chattogram">Chattogram</option>
+                    <option value="Rajshahi">Rajshahi</option><option value="Khulna">Khulna</option>
+                    <option value="Barishal">Barishal</option><option value="Sylhet">Sylhet</option>
+                    <option value="Rangpur">Rangpur</option><option value="Mymensingh">Mymensingh</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="h-type">Type</label>
+                  <select id="h-type"><option value="public">Public</option><option value="private">Private</option></select>
+                </div>
+                <div class="form-group">
+                  <label for="h-lat">Latitude</label>
+                  <input type="number" id="h-lat" step="any" placeholder="23.7257">
+                </div>
+                <div class="form-group">
+                  <label for="h-lng">Longitude</label>
+                  <input type="number" id="h-lng" step="any" placeholder="90.3979">
+                </div>
+                <div class="form-group">
+                  <label for="h-contact">Contact</label>
+                  <input type="tel" id="h-contact" maxlength="20" placeholder="+8802…">
+                </div>
+              </div>
+              <label style="display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:16px">
+                <input type="checkbox" id="h-bloodbank" style="width:20px;height:20px;min-height:0"> Has a blood bank
+              </label>
+              <button class="btn btn-primary" type="submit">＋ Add hospital</button>
+            </form>
+          </div>
+          <div class="table-wrap">
+            <table class="db-table">
+              <thead><tr><th>Name</th><th>District</th><th>Division</th><th>Type</th><th>Blood bank</th><th>Contact</th><th></th></tr></thead>
+              <tbody id="hosp-body"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="../js/bd-data.js"></script>
+  <script src="../js/firebase-config.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

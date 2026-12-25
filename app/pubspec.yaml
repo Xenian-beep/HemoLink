@@ -1,0 +1,45 @@
+name: hemolink
+description: HemoLink — connect donors and patients across Bangladesh.
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+  # Firebase (backend, auth, push, storage)
+  firebase_core: ^3.6.0
+  firebase_auth: ^5.3.1          # Phone OTP
+  cloud_firestore: ^5.4.4        # Database
+  firebase_messaging: ^15.1.3    # FCM push notifications
+  cloud_functions: ^5.1.3        # Call verifyPayment etc.
+
+  # State management (beginner-friendly)
+  flutter_riverpod: ^2.6.1
+
+  # Utilities
+  url_launcher: ^6.3.1           # tel: and https://wa.me/ deep links
+  geolocator: ^14.0.3
+
+dev_dependencies:
+  flutter_launcher_icons: ^0.14.4
+  flutter_lints: ^4.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/hospitals.json
+    - assets/hemolink_logo.png
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/icon/app_icon.png
+  min_sdk_android: 21
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: assets/icon/app_icon.png

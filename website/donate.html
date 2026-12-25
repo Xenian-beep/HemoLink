@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Become a Donor — HemoLink</title>
+  <meta name="description" content="Join the HemoLink donor registry — get alerted when a compatible patient near you needs blood.">
+  <link rel="icon" type="image/png" href="assets/hemolink-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-root="" data-page="donate">
+
+  <div id="site-banner"></div>
+  <header id="site-header"></header>
+
+  <main class="section">
+    <div class="container" style="max-width:640px">
+      <h1>Become a donor</h1>
+      <p class="muted">Join the registry in under a minute. When a compatible patient near you
+        needs blood, active donors are notified — instantly by push if you have the app,
+        and always visible on the live request board.
+        <span class="bn" lang="bn">রক্ত দিন, জীবন বাঁচান।</span></p>
+
+      <div id="msg" role="alert"></div>
+
+      <!-- ============ STEP 1: phone sign-in ============ -->
+      <section class="card" id="step-auth">
+        <h2 style="font-size:1.15rem">Step 1 · Verify your phone</h2>
+        <p class="muted" style="font-size:0.9rem">Your number is your account. It is never shown
+          in the public registry — it is shared only when YOU accept a request.</p>
+
+        <form id="phone-form" novalidate>
+          <div class="form-group">
+            <label for="phone">Bangladeshi mobile number</label>
+            <input type="tel" id="phone" inputmode="tel" autocomplete="tel"
+                   placeholder="01712 345678" required>
+            <p class="form-hint">Formats accepted: 01XXXXXXXXX, +8801XXXXXXXXX</p>
+          </div>
+          <button class="btn btn-primary btn-block" id="send-otp" type="submit">Send code</button>
+        </form>
+
+        <form id="otp-form" class="hidden" novalidate>
+          <div class="form-group">
+            <label for="otp">6-digit code sent to <span id="otp-phone-label"></span></label>
+            <input type="text" id="otp" inputmode="numeric" autocomplete="one-time-code"
+                   pattern="[0-9]{6}" maxlength="6" placeholder="123456" required>
+          </div>
+          <button class="btn btn-primary btn-block" id="verify-otp" type="submit">Verify &amp; continue</button>
+          <button class="btn btn-ghost btn-block" id="change-phone" type="button" style="margin-top:8px">Use a different number</button>
+        </form>
+
+        <div id="recaptcha-container"></div>
+      </section>
+
+      <!-- ============ STEP 2: donor details ============ -->
+      <section class="card hidden" id="step-form">
+        <h2 style="font-size:1.15rem">Step 2 · Your donor profile</h2>
+        <p class="muted" style="font-size:0.9rem">Signed in as <strong id="signed-in-as"></strong> ·
+          <button type="button" id="sign-out" class="btn btn-ghost btn-sm">Sign out</button></p>
+
+        <form id="donor-form" novalidate>
+          <div class="form-group">
+            <label for="donorName">Full name</label>
+            <input type="text" id="donorName" maxlength="60" placeholder="e.g. Rahim Uddin" required>
+          </div>
+
+          <div class="form-group">
+            <label id="bg-label">Your blood group</label>
+            <div class="bg-picker" role="radiogroup" aria-labelledby="bg-label" id="bg-picker">
+              <!-- chips injected by script -->
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="district">District (where you can donate)</label>
+            <select id="district" required>
+              <option value="" disabled selected>Select district…</option>
+              <!-- optgroups per division injected by script -->
+            </select>
+            <p class="form-hint">Requests are matched to donors by district.</p>
+          </div>
+
+          <div class="form-group">
+            <label for="address">Address</label>
+            <textarea id="address" maxlength="160" required
+                      placeholder="e.g. House 12, Road 5, Mirpur-10, Dhaka"></textarea>
+            <p class="form-hint">Kept private — never shown in the public registry.</p>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="idType">ID type</label>
+              <select id="idType">
+                <option value="NID" selected>NID</option>
+                <option value="Passport">Passport</option>
+                <option value="Birth certificate">Birth certificate</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex:2">
+              <label for="idNumber">ID number</label>
+              <input type="text" id="idNumber" maxlength="30"
+                     placeholder="NID / passport / birth certificate no.">
+              <p class="form-hint" id="id-hint">Safety check — stored securely, visible to no one.</p>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer">
+              <input type="checkbox" id="isAvailable" checked style="margin-top:4px">
+              <span><strong>I am available to donate now</strong><br>
+              <span class="muted" style="font-size:0.85rem">You will be listed for compatible
+              requests nearby. Push alerts need the mobile app — until you install it,
+              check the <a href="requests.html">live request board</a>. You can switch this
+              off anytime.</span></span>
+            </label>
+          </div>
+
+          <button class="btn btn-primary btn-block" id="submit-donor" type="submit">🩸 Register as a donor</button>
+        </form>
+      </section>
+
+      <!-- ============ STEP 3: success ============ -->
+      <section class="card hidden center" id="step-done" style="padding:40px 20px">
+        <div style="font-size:3rem" aria-hidden="true">🩸</div>
+        <h2>You're on the registry!</h2>
+        <p class="muted" id="done-summary"></p>
+        <p class="muted">Install the mobile app to receive instant push alerts when a
+          compatible patient near you needs blood — the website cannot deliver alerts.</p>
+        <div style="display:grid;gap:10px;max-width:340px;margin:0 auto">
+          <a class="btn btn-primary btn-block" href="index.html#app">📱 Get the app for alerts</a>
+          <a class="btn btn-outline btn-block" href="requests.html">See who needs blood now</a>
+          <button class="btn btn-ghost btn-block" id="edit-again" type="button">Edit my donor profile</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="js/bd-data.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const msg = document.getElementById("msg");
+      function say(kind, text) {
+        msg.innerHTML = text ? '<div class="alert alert-' + kind + '">' + DB.esc(text) + "</div>" : "";
+        if (text) msg.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+      function show(step) {
+        ["step-auth", "step-form", "step-done"].forEach(function (s) {
+          document.getElementById(s).classList.toggle("hidden", s !== step);
+        });
+      }
+
+      /* Blood-group chips + district dropdown (same data as the app). */
+      document.getElementById("bg-picker").innerHTML = DB.BLOOD_GROUPS.map(function (g) {
+        return "<label><input type=\"radio\" name=\"bloodGroup\" value=\"" + g + "\"" +
+          (g === "O+" ? " checked" : "") + "><span>" + g.replace("-", "−") + "</span></label>";
+      }).join("");
+      const districtSel = document.getElementById("district");
+      Object.keys(window.DB_DATA.DIVISIONS).forEach(function (division) {
+        const og = document.createElement("optgroup");
+        og.label = division + " Division";
+        window.DB_DATA.DIVISIONS[division].forEach(function (district) {
+          const o = document.createElement("option");
+          o.value = district; o.textContent = district;
+          og.appendChild(o);
+        });
+        districtSel.appendChild(og);
+      });
+
+      /* ---- Demo mode guard ---- */
+      if (!DB.isConfigured()) {
+        say("info", "Donor registration needs Firebase. Paste your project config into js/firebase-config.js first.");
+        document.querySelectorAll("#step-auth input, #step-auth button").forEach(function (el) {
+          el.disabled = true;
+        });
+        return;
+      }
+
+      const auth = DB.auth();
+      const db = DB.db();
+      auth.languageCode = "en";
+
+      let confirmationResult = null;
+      let recaptcha = null;
+
+      function getRecaptcha() {
+        if (!recaptcha) {
+          recaptcha = new firebase.auth.RecaptchaVerifier("recaptcha-container", {
+            size: "invisible",
+          });
+        }
+        return recaptcha;
+      }
+
+      /* ---- Step 1a: send OTP ---- */
+      document.getElementById("phone-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const phone = DB.normalizeBdPhone(document.getElementById("phone").value);
+        if (!phone) {
+          say("error", "That doesn't look like a Bangladeshi mobile number. Try the format 01712 345678.");
+          return;
+        }
+        say("", "");
+        const btn = document.getElementById("send-otp");
+        btn.disabled = true; btn.textContent = "Sending…";
+
+        auth.signInWithPhoneNumber(phone, getRecaptcha())
+          .then(function (result) {
+            confirmationResult = result;
+            document.getElementById("otp-phone-label").textContent = phone;
+            document.getElementById("phone-form").classList.add("hidden");
+            document.getElementById("otp-form").classList.remove("hidden");
+            document.getElementById("otp").focus();
+          })
+          .catch(function (err) {
+            console.warn("OTP send failed:", err);
+            say("error", "Could not send the code (" + err.code + "). Check the number and try again.");
+            if (recaptcha) { recaptcha.clear(); recaptcha = null; }
+          })
+          .finally(function () { btn.disabled = false; btn.textContent = "Send code"; });
+      });
+
+      /* ---- Step 1b: confirm OTP ---- */
+      document.getElementById("otp-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const code = document.getElementById("otp").value.trim();
+        if (!/^\d{6}$/.test(code)) { say("error", "Enter the 6-digit code from the SMS."); return; }
+        const btn = document.getElementById("verify-otp");
+        btn.disabled = true; btn.textContent = "Verifying…";
+
+        confirmationResult.confirm(code)
+          .then(function () { say("", ""); })
+          .catch(function (err) {
+            console.warn("OTP verify failed:", err);
+            say("error", "Wrong or expired code — please try again.");
+          })
+          .finally(function () { btn.disabled = false; btn.textContent = "Verify & continue"; });
+      });
+
+      document.getElementById("change-phone").addEventListener("click", function () {
+        confirmationResult = null;
+        document.getElementById("otp-form").classList.add("hidden");
+        document.getElementById("phone-form").classList.remove("hidden");
+      });
+      document.getElementById("sign-out").addEventListener("click", function () { auth.signOut(); });
+      document.getElementById("edit-again").addEventListener("click", function () { show("step-form"); });
+
+      /* ---- Auth state: prefill existing donor profile if any ---- */
+      let idOnFile = false; // identity already submitted → ID field optional
+
+      auth.onAuthStateChanged(function (user) {
+        if (!user) { show("step-auth"); return; }
+        document.getElementById("signed-in-as").textContent = user.phoneNumber || "your phone";
+
+        db.collection("users").doc(user.uid).get()
+          .then(function (doc) {
+            if (!doc.exists) return;
+            const d = doc.data();
+            if (d.name) document.getElementById("donorName").value = d.name;
+            if (d.bloodGroup) {
+              const radio = document.querySelector('input[name="bloodGroup"][value="' + d.bloodGroup + '"]');
+              if (radio) radio.checked = true;
+            }
+            if (d.area && Array.prototype.some.call(districtSel.options,
+                function (o) { return o.value === d.area; })) {
+              districtSel.value = d.area;
+            }
+            document.getElementById("isAvailable").checked = d.isAvailable !== false;
+            document.getElementById("submit-donor").textContent = "💾 Update donor profile";
+            // The ID itself is never client-readable — only the flag is.
+            idOnFile = !!d.verificationSubmitted;
+            if (idOnFile) {
+              document.getElementById("id-hint").textContent =
+                "Already on file — fill only to replace.";
+            }
+          })
+          .catch(function () { /* fine — treat as a new registration */ })
+          .finally(function () { show("step-form"); });
+      });
+
+      /* ---- Step 2: save the donor profile ----
+         Field names match the app's AppUser.toProfileMap() exactly; the app,
+         the registry tab and donor matching all read this same users/{uid} doc. */
+      document.getElementById("donor-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const user = auth.currentUser;
+        if (!user) { show("step-auth"); return; }
+
+        const name = document.getElementById("donorName").value.trim();
+        const bloodGroup = (document.querySelector('input[name="bloodGroup"]:checked') || {}).value;
+        const district = districtSel.value;
+        const address = document.getElementById("address").value.trim();
+        const idType = document.getElementById("idType").value;
+        const idNumber = document.getElementById("idNumber").value.trim();
+        const isAvailable = document.getElementById("isAvailable").checked;
+
+        if (!name) { say("error", "Enter your name."); return; }
+        if (!bloodGroup) { say("error", "Pick your blood group."); return; }
+        if (!district) { say("error", "Select your district so requests can reach you."); return; }
+        if (!address) { say("error", "Enter your address — it stays private."); return; }
+        if (!idNumber && !idOnFile) { say("error", "Enter your NID / passport / birth certificate number for the safety check."); return; }
+
+        const btn = document.getElementById("submit-donor");
+        btn.disabled = true; btn.textContent = "Saving…";
+
+        // Address + identity go to the client-UNREADABLE private doc
+        // (users/{uid}/private/id) — never into the public profile.
+        const privateData = {
+          address: address,
+          submittedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        };
+        if (idNumber) { privateData.idType = idType; privateData.idNumber = idNumber; }
+
+        db.collection("users").doc(user.uid).collection("private").doc("id")
+          .set(privateData, { merge: true })
+        .then(function () {
+          return db.collection("users").doc(user.uid).set({
+            name: name,
+            phone: user.phoneNumber || "",
+            bloodGroup: bloodGroup,
+            area: district,                // district — same field donor matching uses
+            isAvailable: isAvailable,
+            verificationSubmitted: idOnFile || !!idNumber,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          }, { merge: true });
+        })
+        .then(function () {
+          say("", "");
+          // Don't promise alerts the website cannot deliver — push needs the
+          // app, and a donor with no device token is skipped by the matcher.
+          document.getElementById("done-summary").textContent =
+            name + " · " + bloodGroup + " · " + district +
+            (isAvailable
+              ? " — active and listed for nearby requests."
+              : " — registered (currently unavailable).");
+          show("step-done");
+        })
+        .catch(function (err) {
+          console.warn("Donor save failed:", err);
+          say("error", "Could not save (" + err.code + "). Please try again.");
+        })
+        .finally(function () { btn.disabled = false; btn.textContent = "🩸 Register as a donor"; });
+      });
+    })();
+  </script>
+</body>
+</html>

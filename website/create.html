@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create Blood Request — HemoLink</title>
+  <meta name="description" content="Post a blood request in under 90 seconds — nearby compatible donors are alerted instantly.">
+  <link rel="icon" type="image/png" href="assets/hemolink-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-root="" data-page="create">
+
+  <div id="site-banner"></div>
+  <header id="site-header"></header>
+
+  <main class="section">
+    <div class="container" style="max-width:640px">
+      <h1>Request blood</h1>
+      <p class="muted">Takes under 90 seconds. Nearby compatible donors with the app are alerted
+        the moment you post, and your request goes straight onto the public board.
+        <span class="bn" lang="bn">প্রয়োজনে আমরা পাশে আছি।</span></p>
+
+      <div id="msg" role="alert"></div>
+
+      <!-- ============ STEP 1: phone sign-in ============ -->
+      <section class="card" id="step-auth">
+        <h2 style="font-size:1.15rem">Step 1 · Verify your phone</h2>
+        <p class="muted" style="font-size:0.9rem">We verify every requester by SMS so donors can trust each alert. Standard SMS rates may apply.</p>
+
+        <form id="phone-form" novalidate>
+          <div class="form-group">
+            <label for="phone">Bangladeshi mobile number</label>
+            <input type="tel" id="phone" inputmode="tel" autocomplete="tel"
+                   placeholder="01712 345678" required>
+            <p class="form-hint">Formats accepted: 01XXXXXXXXX, +8801XXXXXXXXX</p>
+          </div>
+          <button class="btn btn-primary btn-block" id="send-otp" type="submit">Send code</button>
+        </form>
+
+        <form id="otp-form" class="hidden" novalidate>
+          <div class="form-group">
+            <label for="otp">6-digit code sent to <span id="otp-phone-label"></span></label>
+            <input type="text" id="otp" inputmode="numeric" autocomplete="one-time-code"
+                   pattern="[0-9]{6}" maxlength="6" placeholder="123456" required>
+          </div>
+          <button class="btn btn-primary btn-block" id="verify-otp" type="submit">Verify &amp; continue</button>
+          <button class="btn btn-ghost btn-block" id="change-phone" type="button" style="margin-top:8px">Use a different number</button>
+        </form>
+
+        <!-- Invisible reCAPTCHA anchor (required by Firebase phone auth) -->
+        <div id="recaptcha-container"></div>
+      </section>
+
+      <!-- ============ STEP 2: request details ============ -->
+      <section class="card hidden" id="step-form">
+        <h2 style="font-size:1.15rem">Step 2 · Patient &amp; hospital details</h2>
+        <p class="muted" style="font-size:0.9rem">Signed in as <strong id="signed-in-as"></strong> ·
+          <button type="button" id="sign-out" class="btn btn-ghost btn-sm">Sign out</button></p>
+
+        <form id="request-form" novalidate>
+          <!-- Shown only when the phone has no users/{uid} profile yet -->
+          <div class="form-group hidden" id="name-group">
+            <label for="requesterName">Your name (shown to donors)</label>
+            <input type="text" id="requesterName" maxlength="60" placeholder="e.g. Rahim Uddin">
+          </div>
+
+          <div class="form-group">
+            <label id="bg-label">Blood group needed</label>
+            <div class="bg-picker" role="radiogroup" aria-labelledby="bg-label" id="bg-picker">
+              <!-- chips injected by script -->
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="locality">Area / locality (optional)</label>
+            <input type="text" id="locality" maxlength="60"
+                   placeholder="e.g. Mirpur, Dhanmondi, Uttara" autocomplete="off">
+            <p class="form-hint" id="locality-hint">Type an area to list all public &amp; private hospitals there.</p>
+          </div>
+
+          <div class="form-group">
+            <label for="hospitalName">Hospital</label>
+            <input type="text" id="hospitalName" list="hospital-list" maxlength="120"
+                   placeholder="e.g. Dhaka Medical College Hospital" required>
+            <datalist id="hospital-list"></datalist>
+          </div>
+
+          <div class="form-group">
+            <label for="hospitalAddress">Hospital address / ward</label>
+            <input type="text" id="hospitalAddress" maxlength="160" required
+                   placeholder="e.g. Ward 7, 2nd floor, Secretariat Road, Shahbag">
+            <p class="form-hint">Shown with the request so donors find the patient quickly.</p>
+          </div>
+
+          <div class="form-group">
+            <label for="area">District (where the hospital is)</label>
+            <select id="area" required>
+              <option value="" disabled selected>Select district…</option>
+              <!-- optgroups per division injected by script -->
+            </select>
+            <p class="form-hint">Donors are matched by district.</p>
+          </div>
+
+          <div class="form-group">
+            <label for="reason">Reason for blood</label>
+            <select id="reason" required>
+              <option value="" disabled selected>Select a reason…</option>
+              <!-- options injected by script -->
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="patientCondition">Details (optional)</label>
+            <textarea id="patientCondition" maxlength="200"
+                      placeholder="e.g. needed by 6 PM today, ICU patient"></textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="unitsNeeded">Units (bags) needed</label>
+              <input type="number" id="unitsNeeded" min="1" max="10" step="1" value="1" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label id="urgency-label">Urgency</label>
+            <div class="urgency-picker" role="radiogroup" aria-labelledby="urgency-label">
+              <label><input type="radio" name="urgency" value="normal"><span>○ Normal</span></label>
+              <label><input type="radio" name="urgency" value="urgent" checked><span>● Urgent</span></label>
+              <label><input type="radio" name="urgency" value="emergency"><span>⚠ Emergency</span></label>
+            </div>
+          </div>
+
+          <div class="form-row" id="id-row">
+            <div class="form-group">
+              <label for="idType">ID type</label>
+              <select id="idType">
+                <option value="NID" selected>NID</option>
+                <option value="Passport">Passport</option>
+                <option value="Birth certificate">Birth certificate</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex:2">
+              <label for="idNumber">Your ID number</label>
+              <input type="text" id="idNumber" maxlength="30"
+                     placeholder="NID / passport / birth certificate no.">
+              <p class="form-hint" id="id-hint">One-time safety check — stored securely,
+                visible to no one, never attached to the public request.</p>
+            </div>
+          </div>
+
+          <button class="btn btn-primary btn-block" id="submit-request" type="submit">🔔 Post request &amp; alert donors</button>
+        </form>
+      </section>
+
+      <!-- ============ STEP 3: success ============ -->
+      <section class="card hidden center" id="step-done" style="padding:40px 20px">
+        <div style="font-size:3rem" aria-hidden="true">✅</div>
+        <h2>Request posted!</h2>
+        <!-- Filled in from the request doc once matchDonorsOnRequest has run,
+             so the requester is told how many donors were actually reached
+             instead of a blanket "donors are being alerted". -->
+        <p class="muted" id="done-alerts">Finding compatible donors nearby…</p>
+        <p class="muted">Your request is live on the board either way. Share the link
+          below so friends and family can spread the word.</p>
+        <div style="display:grid;gap:10px;max-width:340px;margin:0 auto">
+          <a class="btn btn-primary btn-block" id="done-view" href="#">View &amp; share your request</a>
+          <a class="btn btn-ghost btn-block" href="requests.html">Back to the board</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="js/bd-data.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const msg = document.getElementById("msg");
+      function say(kind, text) {
+        msg.innerHTML = text ? '<div class="alert alert-' + kind + '">' + DB.esc(text) + "</div>" : "";
+        if (text) msg.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+      function show(step) {
+        ["step-auth", "step-form", "step-done"].forEach(function (s) {
+          document.getElementById(s).classList.toggle("hidden", s !== step);
+        });
+      }
+
+      /* Build the blood-group chip picker (big tappable chips, not a dropdown). */
+      document.getElementById("bg-picker").innerHTML = DB.BLOOD_GROUPS.map(function (g) {
+        return "<label><input type=\"radio\" name=\"bloodGroup\" value=\"" + g + "\"" +
+          (g === "O+" ? " checked" : "") + "><span>" + g.replace("-", "−") + "</span></label>";
+      }).join("");
+
+      /* Hospital suggestions from the offline hospital list. When an area
+         (e.g. "Mirpur") is typed, the list narrows to every public and
+         private hospital in that area. */
+      const localityInput = document.getElementById("locality");
+      const localityHint = document.getElementById("locality-hint");
+      function renderHospitalOptions() {
+        const area = localityInput.value.trim().toLowerCase();
+        const matches = DB.FALLBACK_HOSPITALS.filter(function (h) {
+          if (!area) return true;
+          const hay = ((h.area || "") + " " + h.name + " " + h.district).toLowerCase();
+          return hay.indexOf(area) !== -1;
+        });
+        document.getElementById("hospital-list").innerHTML = matches
+          .map(function (h) {
+            const where = (h.area ? h.area + ", " : "") + h.district + " · " + h.type;
+            return '<option value="' + DB.esc(h.name) + '" label="' + DB.esc(where) + '">';
+          }).join("");
+        localityHint.textContent = area
+          ? (matches.length
+              ? matches.length + " hospital(s) found — open the Hospital box to pick one."
+              : "No listed hospital there yet — you can still type any hospital name.")
+          : "Type an area to list all public & private hospitals there.";
+      }
+      renderHospitalOptions();
+      localityInput.addEventListener("input", renderHospitalOptions);
+
+      /* Picking a listed hospital auto-fills the district (and area). */
+      document.getElementById("hospitalName").addEventListener("change", function () {
+        const typed = this.value.trim().toLowerCase();
+        const hit = DB.FALLBACK_HOSPITALS.find(function (h) {
+          return h.name.toLowerCase() === typed;
+        });
+        if (!hit) return;
+        const sel = document.getElementById("area");
+        if (Array.prototype.some.call(sel.options, function (o) { return o.value === hit.district; })) {
+          sel.value = hit.district;
+        }
+        if (!localityInput.value.trim() && hit.area) {
+          localityInput.value = hit.area;
+          renderHospitalOptions();
+        }
+      });
+
+      /* District dropdown grouped by division, and the reason list —
+         both from js/bd-data.js (same lists as the app). */
+      const areaSel = document.getElementById("area");
+      Object.keys(window.DB_DATA.DIVISIONS).forEach(function (division) {
+        const og = document.createElement("optgroup");
+        og.label = division + " Division";
+        window.DB_DATA.DIVISIONS[division].forEach(function (district) {
+          const o = document.createElement("option");
+          o.value = district; o.textContent = district;
+          og.appendChild(o);
+        });
+        areaSel.appendChild(og);
+      });
+      const reasonSel = document.getElementById("reason");
+      window.DB_DATA.REASONS.forEach(function (r) {
+        const o = document.createElement("option");
+        o.value = r; o.textContent = r;
+        reasonSel.appendChild(o);
+      });
+
+      /* ---- Demo mode guard ---- */
+      if (!DB.isConfigured()) {
+        say("info", "This form needs Firebase to work. Paste your project config into js/firebase-config.js first — the rest of the site runs in demo mode meanwhile.");
+        document.querySelectorAll("#step-auth input, #step-auth button").forEach(function (el) {
+          el.disabled = true;
+        });
+        return;
+      }
+
+      const auth = DB.auth();
+      const db = DB.db();
+      auth.languageCode = "en"; // SMS language; use "bn" for Bangla templates
+
+      let confirmationResult = null; // holds the pending OTP verification
+      let recaptcha = null;          // invisible reCAPTCHA verifier (created lazily)
+      let hasProfileName = false;    // users/{uid}.name found → skip the name field
+      let idOnFile = false;          // identity already submitted → ID field optional
+
+      function getRecaptcha() {
+        if (!recaptcha) {
+          recaptcha = new firebase.auth.RecaptchaVerifier("recaptcha-container", {
+            size: "invisible",
+          });
+        }
+        return recaptcha;
+      }
+
+      /* ---- Step 1a: send OTP ---- */
+      document.getElementById("phone-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const phone = DB.normalizeBdPhone(document.getElementById("phone").value);
+        if (!phone) {
+          say("error", "That doesn't look like a Bangladeshi mobile number. Try the format 01712 345678.");
+          return;
+        }
+        say("", "");
+        const btn = document.getElementById("send-otp");
+        btn.disabled = true; btn.textContent = "Sending…";
+
+        auth.signInWithPhoneNumber(phone, getRecaptcha())
+          .then(function (result) {
+            confirmationResult = result;
+            document.getElementById("otp-phone-label").textContent = phone;
+            document.getElementById("phone-form").classList.add("hidden");
+            document.getElementById("otp-form").classList.remove("hidden");
+            document.getElementById("otp").focus();
+          })
+          .catch(function (err) {
+            console.warn("OTP send failed:", err);
+            say("error", "Could not send the code (" + err.code + "). Check the number and that Phone sign-in is enabled in the Firebase console.");
+            // A used reCAPTCHA can't be reused after a failure — reset it.
+            if (recaptcha) { recaptcha.clear(); recaptcha = null; }
+          })
+          .finally(function () { btn.disabled = false; btn.textContent = "Send code"; });
+      });
+
+      /* ---- Step 1b: confirm OTP ---- */
+      document.getElementById("otp-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const code = document.getElementById("otp").value.trim();
+        if (!/^\d{6}$/.test(code)) { say("error", "Enter the 6-digit code from the SMS."); return; }
+        const btn = document.getElementById("verify-otp");
+        btn.disabled = true; btn.textContent = "Verifying…";
+
+        confirmationResult.confirm(code)
+          .then(function () { say("", ""); /* onAuthStateChanged takes over */ })
+          .catch(function (err) {
+            console.warn("OTP verify failed:", err);
+            say("error", "Wrong or expired code — please try again.");
+          })
+          .finally(function () { btn.disabled = false; btn.textContent = "Verify & continue"; });
+      });
+
+      document.getElementById("change-phone").addEventListener("click", function () {
+        confirmationResult = null;
+        document.getElementById("otp-form").classList.add("hidden");
+        document.getElementById("phone-form").classList.remove("hidden");
+      });
+
+      document.getElementById("sign-out").addEventListener("click", function () {
+        auth.signOut();
+      });
+
+      /* ---- Auth state drives which step is visible ---- */
+      auth.onAuthStateChanged(function (user) {
+        if (!user) { show("step-auth"); return; }
+        document.getElementById("signed-in-as").textContent = user.phoneNumber || "your phone";
+
+        // If this phone already has an app profile, reuse its name;
+        // otherwise ask for a display name with the request.
+        db.collection("users").doc(user.uid).get()
+          .then(function (doc) {
+            const d = doc.exists ? doc.data() : {};
+            hasProfileName = !!d.name;
+            document.getElementById("name-group").classList.toggle("hidden", hasProfileName);
+            if (hasProfileName) document.getElementById("requesterName").value = d.name;
+            // Identity already on file (flag only — the ID itself is never
+            // client-readable): hide the safety-check row.
+            idOnFile = !!d.verificationSubmitted;
+            document.getElementById("id-row").classList.toggle("hidden", idOnFile);
+          })
+          .catch(function () {
+            // Can't read the profile (rules) — just ask for the name.
+            hasProfileName = false;
+            document.getElementById("name-group").classList.remove("hidden");
+          })
+          .finally(function () { show("step-form"); });
+      });
+
+      /* ---- Alert outcome ----
+         matchDonorsOnRequest writes matchedCount/alertedCount onto the request
+         once it has run. Report the real figures: only donors with the app
+         installed can be pushed, so "alerted" is often lower than "matched",
+         and telling the requester otherwise sends them away believing help is
+         already on the way. */
+      function watchAlertOutcome(ref) {
+        const el = document.getElementById("done-alerts");
+        const stop = ref.onSnapshot(function (doc) {
+          const d = doc.data() || {};
+          if (!d.matchedAt) return;               // matcher hasn't finished yet
+          const matched = d.matchedCount || 0;
+          const alerted = d.alertedCount || 0;
+          if (alerted > 0) {
+            el.textContent = alerted + " compatible donor" + (alerted === 1 ? "" : "s") +
+              " near the hospital " + (alerted === 1 ? "has" : "have") + " been alerted" +
+              (matched > alerted
+                ? " (" + matched + " matched — the rest have no app installed to receive alerts)."
+                : ".");
+          } else if (matched > 0) {
+            el.textContent = matched + " compatible donor" + (matched === 1 ? "" : "s") +
+              " matched, but none can receive push alerts yet. Share the link below " +
+              "and call the hospital blood bank as well.";
+          } else {
+            el.textContent = "No compatible donor is registered in this district yet. " +
+              "Share the link below and contact the hospital blood bank directly.";
+          }
+          stop();
+        }, function () {
+          el.textContent = "Your request is live. We could not confirm how many " +
+            "donors were alerted — please share the link as well.";
+        });
+      }
+
+      /* ---- Step 2: submit the request ----
+         Field names match the Flutter app's BloodRequest.toMap() exactly. */
+      document.getElementById("request-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const user = auth.currentUser;
+        if (!user) { show("step-auth"); return; }
+
+        const bloodGroup = (document.querySelector('input[name="bloodGroup"]:checked') || {}).value;
+        const hospitalName = document.getElementById("hospitalName").value.trim();
+        const hospitalAddress = document.getElementById("hospitalAddress").value.trim();
+        const idType = document.getElementById("idType").value;
+        const idNumber = document.getElementById("idNumber").value.trim();
+        const area = document.getElementById("area").value;
+        const reason = document.getElementById("reason").value;
+        const details = document.getElementById("patientCondition").value.trim();
+        // "Reason — details" in the existing patientCondition field, matching the app.
+        const patientCondition = reason === "Other"
+          ? details
+          : (details ? reason + " — " + details : reason);
+        const unitsNeeded = parseInt(document.getElementById("unitsNeeded").value, 10);
+        const urgency = (document.querySelector('input[name="urgency"]:checked') || {}).value || "urgent";
+        const requesterName = document.getElementById("requesterName").value.trim();
+
+        if (!bloodGroup) { say("error", "Pick the blood group needed."); return; }
+        if (!hospitalName) { say("error", "Enter the hospital name."); return; }
+        if (!hospitalAddress) { say("error", "Enter the hospital address / ward."); return; }
+        if (!idNumber && !idOnFile) { say("error", "Enter your NID / passport / birth certificate number for the safety check."); return; }
+        if (!area) { say("error", "Select the district so donors can be matched."); return; }
+        if (!reason) { say("error", "Select the reason blood is needed."); return; }
+        if (reason === "Other" && !details) { say("error", "Please describe the reason in the details box."); return; }
+        if (!(unitsNeeded >= 1 && unitsNeeded <= 10)) { say("error", "Units must be between 1 and 10."); return; }
+        if (!requesterName) { say("error", "Enter your name so donors know who to contact."); return; }
+
+        const btn = document.getElementById("submit-request");
+        btn.disabled = true; btn.textContent = "Posting…";
+
+        // Safety: the requester's ID goes to their client-UNREADABLE private
+        // doc (users/{uid}/private/id) — NEVER onto the public request.
+        const saveIdentity = idNumber
+          ? db.collection("users").doc(user.uid).collection("private").doc("id")
+              .set({
+                idType: idType,
+                idNumber: idNumber,
+                submittedAt: firebase.firestore.FieldValue.serverTimestamp(),
+              }, { merge: true })
+          : Promise.resolve();
+
+        // The requester MUST be reachable: after a donor taps "I can help",
+        // the app reads users/{uid}.phone to offer Call / WhatsApp. Without
+        // this write the donor only ever sees "Requester contact unavailable"
+        // and the request dead-ends. Name is written only when the profile
+        // has none, so a donor's registry name is never clobbered. No
+        // bloodGroup is set, so a requester never enters the donor registry
+        // (the app filters on name + bloodGroup).
+        const profileUpdate = {
+          phone: user.phoneNumber || "",
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        };
+        if (!hasProfileName) profileUpdate.name = requesterName;
+        if (idNumber) profileUpdate.verificationSubmitted = true;
+
+        saveIdentity.then(function () {
+          return db.collection("users").doc(user.uid)
+            .set(profileUpdate, { merge: true });
+        })
+        .then(function () {
+          return db.collection("requests").add({
+          requesterId: user.uid,           // rules require this to equal auth.uid
+          requesterName: requesterName,
+          bloodGroup: bloodGroup,
+          hospitalName: hospitalName,
+          address: hospitalAddress,
+          area: area,
+          patientCondition: patientCondition,
+          unitsNeeded: unitsNeeded,
+          urgency: urgency,                // normal | urgent | emergency
+          status: "open",                  // open | matched | fulfilled | cancelled
+          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          });
+        })
+        .then(function (ref) {
+          say("", "");
+          document.getElementById("done-view").href = "request.html?id=" + ref.id;
+          show("step-done");
+          watchAlertOutcome(ref);
+        })
+        .catch(function (err) {
+          console.warn("Request write failed:", err);
+          say("error", "Could not post the request (" + err.code + "). Please try again.");
+        })
+        .finally(function () { btn.disabled = false; btn.textContent = "🔔 Post request & alert donors"; });
+      });
+    })();
+  </script>
+</body>
+</html>

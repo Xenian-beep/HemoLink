@@ -1,0 +1,12 @@
+{
+  "name": "hemolink-rules-tests",
+  "private": true,
+  "type": "module",
+  "description": "Firestore security-rules test suite. Run: npm --prefix tests test",
+  "scripts": {
+    "test": "cd .. && firebase emulators:exec --config firebase.rulestest.json --only firestore --project hemolink-codepulse \"node tests/rules.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "indexes": [
+    {
+      "//": "Public request board + donor feed: open requests, newest first. Used by website/requests.html, website/index.html and FirestoreService.watchOpenRequests.",
+      "collectionGroup": "requests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "//": "A requester's own history: FirestoreService.watchMyRequests.",
+      "collectionGroup": "requests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "requesterId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "//": "Donor matching in functions/index.js matchDonorsOnRequest: bloodGroup IN + isAvailable == (+ area == when the request names one). The (bloodGroup, isAvailable) prefix serves the area-less variant.",
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "bloodGroup", "order": "ASCENDING" },
+        { "fieldPath": "isAvailable", "order": "ASCENDING" },
+        { "fieldPath": "area", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "//": "Proximity donor matching: functions/lib/geo.js findNearbyDonors runs bloodGroup IN + isAvailable == + orderBy(geohash) with startAt/endAt range bounds. Every radius tier reuses this one index.",
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "bloodGroup", "order": "ASCENDING" },
+        { "fieldPath": "isAvailable", "order": "ASCENDING" },
+        { "fieldPath": "geohash", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "//": "Admin panel pending-verification queue: website/admin/admin.js.",
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "verificationSubmitted", "order": "ASCENDING" },
+        { "fieldPath": "verifiedBadge", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "//": "Donor registry filters in FirestoreService.watchDonors (bloodGroup == + area ==).",
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "bloodGroup", "order": "ASCENDING" },
+        { "fieldPath": "area", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

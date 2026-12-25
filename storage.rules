@@ -1,0 +1,17 @@
+rules_version = '2';
+
+// Cloud Storage is provisioned for this project (hemolink-codepulse.firebasestorage.app)
+// but NOTHING in the app or website uploads to it today.
+//
+// Deny by default so that enabling Storage in the console can never silently
+// expose a bucket with permissive default rules. When an upload feature is
+// added (e.g. NID document photos), replace the catch-all below with an
+// explicit, owner-scoped path — and remember that ID images are far more
+// sensitive than the ID number itself.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

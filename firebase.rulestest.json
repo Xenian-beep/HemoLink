@@ -1,0 +1,12 @@
+{
+  "//": "Temporary config used only to run the security-rules test suite on free ports, so it never collides with a long-running dev emulator on the default ports. Safe to delete.",
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "emulators": {
+    "firestore": { "port": 8098 },
+    "ui": { "enabled": false },
+    "singleProjectMode": true
+  }
+}
