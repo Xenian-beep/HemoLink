@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs";
 // GeoPoint comes from the client SDK the test env hands back, so the value we
 // write is the same type the app writes — a plain {lat,lng} object would be
 // stored as a map and would not exercise the real rule path.
-import { GeoPoint } from "firebase/firestore";
+import { GeoPoint, serverTimestamp } from "firebase/firestore";
 
 const PROJECT_ID = "hemolink-codepulse";
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8098").split(":");
@@ -207,6 +207,53 @@ await it("admin CANNOT read provider API keys either", () =>
   assertFails(asAdmin.doc("config/channels").get()));
 await it("client CANNOT flip paid feature flags", () =>
   assertFails(asRequester.doc("config/features").set({ missCallEscalation: true })));
+
+describe("Blood banks");
+const OWNER = "bank-owner-uid";
+const asOwner = env.authenticatedContext(OWNER).firestore();
+const asOther = env.authenticatedContext(STRANGER).firestore();
+const asBankAdmin = env.authenticatedContext(ADMIN).firestore();
+const asVisitor = env.unauthenticatedContext().firestore();
+await env.withSecurityRulesDisabled(async (ctx) => {
+  await ctx.firestore().doc(`admins/${ADMIN}`).set({ role: "admin" });
+});
+const validBank = (overrides = {}) => ({
+  ownerId: OWNER,
+  name: "Test Blood Bank",
+  phone: "01712345678",
+  address: "1 Test Road",
+  district: "Dhaka",
+  status: "pending",
+  availability: {},
+  createdAt: serverTimestamp(),
+  ...overrides,
+});
+const bank = (db) => db.doc(`bloodBanks/${OWNER}`);
+
+await it("owner can check for a bank before registering", () =>
+  assertSucceeds(bank(asOwner).get()));
+await it("cannot register an already approved bank", () =>
+  assertFails(bank(asOwner).set(validBank({ status: "approved" }))));
+await it("cannot register under someone else's account", () =>
+  assertFails(bank(asOther).set(validBank())));
+await it("owner can register a pending bank", () =>
+  assertSucceeds(bank(asOwner).set(validBank())));
+await it("visitor cannot read a pending bank", () =>
+  assertFails(bank(asVisitor).get()));
+await it("owner can read own pending bank", () =>
+  assertSucceeds(bank(asOwner).get()));
+await it("owner cannot approve own bank", () =>
+  assertFails(bank(asOwner).update({ status: "approved" })));
+await it("owner cannot set availability before approval", () =>
+  assertFails(bank(asOwner).update({ availability: { "A+": true }, updatedAt: serverTimestamp() })));
+await it("admin can approve", () =>
+  assertSucceeds(bank(asBankAdmin).update({ status: "approved" })));
+await it("visitor can read an approved bank", () =>
+  assertSucceeds(bank(asVisitor).get()));
+await it("owner can update availability", () =>
+  assertSucceeds(bank(asOwner).update({ availability: { "A+": true }, updatedAt: serverTimestamp() })));
+await it("another user cannot update availability", () =>
+  assertFails(bank(asOther).update({ availability: { "A+": false }, updatedAt: serverTimestamp() })));
 
 await env.cleanup();
 
